@@ -2,12 +2,46 @@
 @tailwind components;
 @tailwind utilities;
 
+html {
+  color-scheme: dark;
+}
+
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Chess review: slide the moved piece in from its starting square. */
+/* No double-tap zoom while stepping quickly through moves. */
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@layer components {
+  .btn-primary {
+    @apply rounded-xl bg-accent px-5 py-3.5 text-lg font-extrabold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40;
+  }
+  .btn-quiet {
+    @apply rounded-xl bg-raised px-4 py-3 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40;
+  }
+  .icon-btn {
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-raised hover:text-white disabled:opacity-30;
+  }
+  .field {
+    @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-white placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft;
+  }
+  .safe-bottom {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Slide the moved piece in from its starting square. */
 @keyframes chess-slide {
   from {
     transform: translate(var(--dx), var(--dy));

@@ -8,27 +8,41 @@ function barText(score: Score): string {
   return (Math.abs(score.value) / 100).toFixed(1);
 }
 
-export default function EvalBar({ score, flipped }: { score: Score | null; flipped: boolean }) {
+type Props = { score: Score | null; flipped: boolean; horizontal?: boolean; className?: string };
+
+/** White's share starts at the bottom (or left), unless the board is flipped. */
+export default function EvalBar({ score, flipped, horizontal = false, className = "" }: Props) {
   const white = score ? winPercent(score) : 50;
   const whiteAhead = white >= 50;
   const text = score && barText(score);
-  const leader = whiteAhead ? "White" : "Black";
+  const atStart = whiteAhead !== flipped;
+
+  const direction = horizontal
+    ? flipped ? "flex-row-reverse" : "flex-row"
+    : flipped ? "flex-col" : "flex-col-reverse";
+  const place = horizontal
+    ? `inset-y-0 flex items-center ${atStart ? "left-2" : "right-2"}`
+    : `inset-x-0 text-center ${atStart ? "bottom-1.5" : "top-1.5"}`;
 
   return (
     <div
       role="img"
-      aria-label={text ? `Evaluation ${text}${white === 50 ? "" : `, ${leader} is ahead`}` : "Not evaluated yet"}
-      className={`relative w-7 shrink-0 rounded overflow-hidden flex bg-slate-700 ${flipped ? "flex-col" : "flex-col-reverse"}`}
+      aria-label={
+        text ? `Evaluation ${text}${white === 50 ? "" : `, ${whiteAhead ? "White" : "Black"} is ahead`}` : "Not evaluated yet"
+      }
+      className={`relative flex shrink-0 overflow-hidden rounded-md bg-[#454e58] ${direction} ${
+        horizontal ? "h-6 w-full" : "w-7"
+      } ${className}`}
     >
       <div
-        className="bg-white border border-slate-200 transition-[height] duration-300"
-        style={{ height: `${white}%` }}
+        className={`bg-white duration-300 ${horizontal ? "transition-[width]" : "transition-[height]"}`}
+        style={{ [horizontal ? "width" : "height"]: `${white}%` }}
       />
       {text && (
         <span
-          className={`absolute inset-x-0 text-center text-[11px] font-bold tabular-nums leading-none ${
-            whiteAhead === flipped ? "top-1.5" : "bottom-1.5"
-          } ${whiteAhead ? "text-slate-800" : "text-white"}`}
+          className={`absolute text-xs font-extrabold leading-none tabular-nums ${place} ${
+            whiteAhead ? "text-slate-900" : "text-white"
+          }`}
         >
           {text}
         </span>

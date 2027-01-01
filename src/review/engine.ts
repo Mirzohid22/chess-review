@@ -73,6 +73,9 @@ function startWorker(): { ready: Promise<void>; analyse: (fen: string, depth: nu
         if (info) lines[info.rank - 1] = info.line;
         else if (text.startsWith("bestmove")) resolve(lines.filter(Boolean));
       };
+      // Forget earlier positions. Which worker saw what depends on timing, and
+      // would otherwise give the same game slightly different grades each time.
+      worker.postMessage("ucinewgame");
       worker.postMessage(`position fen ${fen}`);
       worker.postMessage(`go depth ${depth}`);
     });

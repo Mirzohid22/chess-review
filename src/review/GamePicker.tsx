@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Flag from "./Flag";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
+import { BestIcon, TimeClassIcon } from "./icons";
+import { Avatar, Flag, useProfile } from "./Player";
 
 const STORAGE_KEY = "chess-review:username";
 
@@ -16,24 +17,110 @@ const SAMPLE_PGN = `[Event "Paris Opera"]
 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
-const OUTCOME_STYLE = {
-  Won: "bg-emerald-50 text-emerald-700",
-  Lost: "bg-red-50 text-red-700",
-  Drew: "bg-slate-100 text-slate-600",
+const DEPTHS = [
+  { value: 12, label: "Quick" },
+  { value: 16, label: "Standard" },
+  { value: 20, label: "Deep" },
+];
+
+const OUTCOMES = {
+  Won: { sign: "+", color: "bg-[#5d9a3c]" },
+  Lost: { sign: "−", color: "bg-[#d9483b]" },
+  Drew: { sign: "=", color: "bg-[#73808e]" },
 };
 
-const cardCls = "bg-white border border-slate-200 rounded-xl p-5";
-const buttonCls =
-  "px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-40 transition-colors";
-const fieldCls =
-  "w-full border border-slate-200 rounded-lg px-3 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400";
+function Segments<T extends string | number>({
+  label, options, value, onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-xl bg-surface p-1">
+      {options.map((option) => (
+        <button
+          key={option.value}
+          onClick={() => onChange(option.value)}
+          aria-pressed={value === option.value}
+          className={`min-h-[2.5rem] flex-1 rounded-lg text-sm font-bold transition ${
+            value === option.value ? "bg-raised text-white" : "text-muted hover:text-white"
+          }`}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: number; onOpen: () => void }) {
+  const row = useRef<HTMLLIElement>(null);
+  const [seen, setSeen] = useState(false);
+  const profile = useProfile(seen ? game.opponent : null);
+
+  // Only look players up once their row scrolls into view.
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      setSeen(true);
+    });
+    if (row.current) observer.observe(row.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const outcome = OUTCOMES[game.outcome];
+  return (
+    <li ref={row}>
+      <button onClick={onOpen} className="flex w-full items-center gap-3 py-2.5 text-left transition active:opacity-70">
+        <span title={game.timeClass}>
+          <TimeClassIcon timeClass={game.timeClass} />
+          <span className="sr-only">{game.timeClass}</span>
+        </span>
+        <Avatar src={profile?.avatar} className="h-11 w-11 rounded-lg" />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate font-bold">{game.opponent}</span>
+            <Flag code={profile?.country} />
+          </span>
+          <span className="block text-sm text-muted">
+            {game.opponentRating} · <span className="sr-only">you played </span>
+            {game.color === "w" ? "White" : "Black"} ·{" "}
+            {new Date(game.endTime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+          </span>
+        </span>
+        <span className={`flex h-5 w-5 items-center justify-center rounded text-sm font-black leading-none ${outcome.color}`}>
+          <span aria-hidden>{outcome.sign}</span>
+          <span className="sr-only">{game.outcome}</span>
+        </span>
+        <span className="flex w-11 justify-center">
+          {accuracy === undefined ? (
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent">
+              <BestIcon className="h-6 w-6" />
+              <span className="sr-only">Review</span>
+            </span>
+          ) : (
+            <span className="font-bold tabular-nums">{accuracy.toFixed(1)}</span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}
 
 type Props = {
   /** Opens a PGN; returns a message if it cannot be read. */
-  onPick: (pgn: string, side: "w" | "b") => string | null;
+  onPick: (pgn: string, side: "w" | "b", id: string | null) => string | null;
+  depth: number;
+  onDepth: (depth: number) => void;
+  /** The player's accuracy in games already reviewed here, by game id. */
+  accuracies: Record<string, number>;
 };
 
-export default function GamePicker({ onPick }: Props) {
+export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props) {
+  const [tab, setTab] = useState<"chesscom" | "pgn">("chesscom");
   const [input, setInput] = useState("");
   const [player, setPlayer] = useState("");
   const [games, setGames] = useState<GameSummary[]>([]);
@@ -95,118 +182,129 @@ export default function GamePicker({ onPick }: Props) {
     return () => request.current?.abort();
   }, [loadPlayer]);
 
+  const me = useProfile(player || null);
+
   return (
-    <div className="grid lg:grid-cols-[3fr_2fr] gap-4 items-start">
-      <section className={cardCls}>
-        <h2 className="font-bold text-slate-900 mb-3">Pick a Chess.com game</h2>
-        <form
-          className="flex gap-2 mb-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (input.trim()) loadPlayer(input.trim());
-          }}
-        >
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            aria-label="Chess.com username"
-            placeholder="Chess.com username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            className={fieldCls}
-          />
-          <button type="submit" disabled={!input.trim()} className={`${buttonCls} shrink-0`}>
-            Find games
-          </button>
-        </form>
+    <main className="mx-auto max-w-lg px-4 pb-8 pt-6">
+      <h1 className="text-3xl font-black">Game Review</h1>
+      <p className="mt-1 text-muted">Every move graded by Stockfish, right in your browser.</p>
 
-        {error && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2 mb-3">{error}</p>}
-
-        {games.length > 0 && (
-          <ul className="max-h-[26rem] overflow-y-auto divide-y divide-slate-100 -mx-2">
-            {games.map((game) => (
-              <li key={game.id}>
-                <button
-                  onClick={() => setError(onPick(game.pgn, game.color))}
-                  className="w-full flex items-center gap-3 px-2 py-2.5 text-left rounded-lg hover:bg-slate-50 transition-colors"
-                >
-                  <span
-                    title={game.color === "w" ? "Played White" : "Played Black"}
-                    className={`w-3.5 h-3.5 rounded-sm border border-slate-400 shrink-0 ${
-                      game.color === "w" ? "bg-white" : "bg-slate-800"
-                    }`}
-                  />
-                  <span className="flex-1 min-w-0">
-                    <span className="flex items-center gap-1.5 text-sm font-medium text-slate-900">
-                      <span className="truncate">{game.opponent}</span>
-                      <span className="font-normal text-slate-500">({game.opponentRating})</span>
-                      <Flag username={game.opponent} />
-                    </span>
-                    <span className="block text-xs text-slate-500 capitalize">
-                      {game.timeClass} ·{" "}
-                      {new Date(game.endTime * 1000).toLocaleDateString("en-US", {
-                        month: "short",
-                        day: "numeric",
-                        year: "numeric",
-                      })}
-                    </span>
-                  </span>
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${OUTCOME_STYLE[game.outcome]}`}>
-                    {game.outcome}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {loading ? (
-          <p role="status" className="text-sm text-slate-500 py-3 text-center">Loading games…</p>
-        ) : months.length > 0 ? (
-          <button
-            onClick={loadOlder}
-            className="w-full mt-2 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-          >
-            Load an earlier month
-          </button>
-        ) : (
-          games.length === 0 && !error && (
-            <p className="text-sm text-slate-500 py-3 text-center">{player ? `${player} has no standard games to review.` : "Enter a username to see recent games."}</p>
-          )
-        )}
-      </section>
-
-      <section className={cardCls}>
-        <h2 className="font-bold text-slate-900 mb-3">Or paste a PGN</h2>
-        <textarea
-          value={pgn}
-          onChange={(e) => {
-            setPgn(e.target.value);
-            setPgnError(null);
-          }}
-          rows={9}
-          aria-label="PGN"
-          placeholder="1. e4 e5 2. Nf3 Nc6 …"
-          spellCheck={false}
-          className={`${fieldCls} font-mono resize-y`}
+      <div className="mt-5">
+        <Segments
+          label="Where the game comes from"
+          options={[
+            { value: "chesscom", label: "Chess.com" },
+            { value: "pgn", label: "Paste PGN" },
+          ]}
+          value={tab}
+          onChange={setTab}
         />
-        {pgnError && <p role="alert" className="text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2 mt-2">{pgnError}</p>}
-        <div className="flex flex-wrap gap-2 mt-3">
-          <button disabled={!pgn.trim()} onClick={() => setPgnError(onPick(pgn, "w"))} className={buttonCls}>
-            Review game
-          </button>
-          <button
-            onClick={() => {
-              setPgn(SAMPLE_PGN);
+      </div>
+
+      {tab === "chesscom" ? (
+        <section className="mt-4">
+          <form
+            className="flex gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (input.trim()) loadPlayer(input.trim());
+            }}
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              aria-label="Chess.com username"
+              placeholder="Chess.com username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="search"
+              className="field"
+            />
+            <button type="submit" disabled={!input.trim()} className="btn-quiet shrink-0">
+              Find
+            </button>
+          </form>
+
+          {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
+
+          {games.length > 0 && (
+            <>
+              <div className="flex items-center gap-2.5 pb-1 pt-6">
+                <Avatar src={me?.avatar} className="h-8 w-8 rounded-lg" />
+                <h2 className="truncate text-lg font-extrabold">{player}</h2>
+                <Flag code={me?.country} />
+                <span className="ml-auto text-sm font-bold text-muted">Accuracy</span>
+              </div>
+              <ul className="divide-y divide-line">
+                {games.map((game) => (
+                  <GameRow
+                    key={game.id}
+                    game={game}
+                    accuracy={accuracies[game.id]}
+                    onOpen={() => setError(onPick(game.pgn, game.color, game.id))}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+
+          {loading ? (
+            <p role="status" className="py-6 text-center text-muted">Loading games…</p>
+          ) : months.length > 0 ? (
+            <button onClick={loadOlder} className="btn-quiet mt-3 w-full">Load an earlier month</button>
+          ) : (
+            games.length === 0 && !error && (
+              <p className="py-10 text-center text-muted">
+                {player ? `${player} has no standard games to review.` : "Enter a username to see recent games."}
+              </p>
+            )
+          )}
+        </section>
+      ) : (
+        <section className="mt-4">
+          <textarea
+            value={pgn}
+            onChange={(e) => {
+              setPgn(e.target.value);
               setPgnError(null);
             }}
-            className="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
-          >
-            Use a famous game
-          </button>
-        </div>
+            rows={9}
+            aria-label="PGN"
+            placeholder="1. e4 e5 2. Nf3 Nc6 …"
+            spellCheck={false}
+            className="field resize-y font-mono"
+          />
+          {pgnError && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{pgnError}</p>}
+          <div className="mt-3 flex flex-col gap-2">
+            <button disabled={!pgn.trim()} onClick={() => setPgnError(onPick(pgn, "w", null))} className="btn-primary">
+              Review game
+            </button>
+            <button
+              onClick={() => {
+                setPgn(SAMPLE_PGN);
+                setPgnError(null);
+              }}
+              className="btn-quiet"
+            >
+              Use a famous game
+            </button>
+          </div>
+        </section>
+      )}
+
+      <section className="mt-8 border-t border-line pt-5">
+        <h2 className="pb-2 text-sm font-bold text-muted">Analysis depth</h2>
+        <Segments label="Analysis depth" options={DEPTHS} value={depth} onChange={onDepth} />
       </section>
-    </div>
+
+      <footer className="mt-8 text-xs leading-relaxed text-muted">
+        Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Not affiliated with Chess.com. Engine:{" "}
+        <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
+          Stockfish.js
+        </a>{" "}
+        (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons.
+      </footer>
+    </main>
   );
 }

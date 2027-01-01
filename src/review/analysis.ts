@@ -195,6 +195,13 @@ export function lineToSan(fen: string, pv: string[], limit = 8): string {
   return out.join(" ");
 }
 
+/** "14. Bxe5" or "14… Qxe5" for the move that led to position `ply`. */
+export function moveLabel(game: Game, ply: number): string {
+  if (ply === 0) return "Starting position";
+  const move = game.moves[ply - 1];
+  return `${move.before.split(" ")[5]}${move.color === "w" ? "." : "…"} ${move.san}`;
+}
+
 export const positionKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
 
 // ─── Classification ───────────────────────────────────────────────────────────
@@ -324,7 +331,7 @@ function comment(
     case "excellent":
       return "Practically as strong as the top choice.";
     case "good":
-      return "A reasonable move, though there was something a little better.";
+      return "A reasonable move.";
     default:
       return explainError(c, reply, best);
   }

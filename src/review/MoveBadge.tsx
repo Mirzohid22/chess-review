@@ -1,17 +1,20 @@
 import type { MoveClass } from "./analysis";
 
-export const CLASS_STYLE: Record<MoveClass, { label: string; glyph: string; color: string }> = {
-  brilliant:  { label: "Brilliant",  glyph: "!!", color: "#0d9488" },
-  great:      { label: "Great",      glyph: "!",  color: "#3b76a8" },
-  best:       { label: "Best",       glyph: "★",  color: "#5b9a2f" },
-  excellent:  { label: "Excellent",  glyph: "✓",  color: "#5b9a2f" },
-  good:       { label: "Good",       glyph: "✓",  color: "#84a567" },
-  book:       { label: "Book",       glyph: "B",  color: "#9a7654" },
-  forced:     { label: "Forced",     glyph: "→",  color: "#94a3b8" },
-  inaccuracy: { label: "Inaccuracy", glyph: "?!", color: "#d99a06" },
-  mistake:    { label: "Mistake",    glyph: "?",  color: "#ea7a1f" },
-  miss:       { label: "Miss",       glyph: "×",  color: "#e8604f" },
-  blunder:    { label: "Blunder",    glyph: "??", color: "#cf2a1b" },
+export const CLASS_STYLE: Record<
+  MoveClass,
+  { label: string; verdict: string; glyph: string; color: string }
+> = {
+  brilliant:  { label: "Brilliant",  verdict: "is brilliant",     glyph: "!!", color: "#1fae9c" },
+  great:      { label: "Great",      verdict: "is a great move",  glyph: "!",  color: "#6b9bd1" },
+  best:       { label: "Best",       verdict: "is best",          glyph: "★",  color: "#74ad48" },
+  excellent:  { label: "Excellent",  verdict: "is excellent",     glyph: "✓",  color: "#74ad48" },
+  good:       { label: "Good",       verdict: "is good",          glyph: "✓",  color: "#93b077" },
+  book:       { label: "Book",       verdict: "is a book move",   glyph: "",   color: "#bf9368" },
+  forced:     { label: "Forced",     verdict: "is forced",        glyph: "→",  color: "#8a97a6" },
+  inaccuracy: { label: "Inaccuracy", verdict: "is an inaccuracy", glyph: "?!", color: "#e5b02c" },
+  mistake:    { label: "Mistake",    verdict: "is a mistake",     glyph: "?",  color: "#f08c42" },
+  miss:       { label: "Miss",       verdict: "is a miss",        glyph: "×",  color: "#f27464" },
+  blunder:    { label: "Blunder",    verdict: "is a blunder",     glyph: "??", color: "#ea4a3c" },
 };
 
 export const CLASS_ORDER = Object.keys(CLASS_STYLE) as MoveClass[];
@@ -22,17 +25,21 @@ export default function MoveBadge({ kind, className = "w-5 h-5" }: { kind: MoveC
   return (
     <svg viewBox="0 0 20 20" className={`shrink-0 ${className}`} aria-hidden>
       <circle cx="10" cy="10" r="10" fill={color} />
-      <text
-        x="10"
-        y="10.5"
-        fill="#fff"
-        fontSize={glyph.length > 1 ? 11 : 13}
-        fontWeight="800"
-        textAnchor="middle"
-        dominantBaseline="central"
-      >
-        {glyph}
-      </text>
+      {kind === "book" ? (
+        <path d="M9.4 6.6C8.2 5.7 6.5 5.5 4.8 5.7v7.6c1.7-.2 3.4 0 4.6.9zM10.6 6.6c1.2-.9 2.9-1.1 4.6-.9v7.6c-1.7-.2-3.4 0-4.6.9z" fill="#fff" />
+      ) : (
+        <text
+          x="10"
+          y="10.5"
+          fill="#fff"
+          fontSize={glyph.length > 1 ? 11 : 13}
+          fontWeight="900"
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {glyph}
+        </text>
+      )}
     </svg>
   );
 }

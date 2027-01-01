@@ -73,28 +73,33 @@ export async function fetchGames(
     .reverse();
 }
 
-const countries = new Map<string, Promise<string | null>>();
+export type Profile = { country: string | null; avatar: string | null };
+
+const profiles = new Map<string, Promise<Profile | null>>();
 // Chess.com may refuse parallel requests, and a game list asks for many players.
 let lastLookup: Promise<unknown> = Promise.resolve();
 
-/** Two-letter country code of a player, or null. Flags are optional, so it never rejects. */
-export function fetchCountry(username: string): Promise<string | null> {
+/** A player's flag and picture. Both are decoration, so this never rejects. */
+export function fetchProfile(username: string): Promise<Profile | null> {
   const key = username.toLowerCase();
-  let country = countries.get(key);
-  if (!country) {
-    country = lastLookup
+  let profile = profiles.get(key);
+  if (!profile) {
+    profile = lastLookup
       .then(() => fetch(`${API}/${encodeURIComponent(key)}`))
       .then((res) => {
         if (!res.ok) throw new Error(String(res.status));
         return res.json();
       })
-      .then((profile: { country?: string }) => profile.country?.match(/\/([A-Z]{2})$/)?.[1] ?? null)
+      .then((data: { country?: string; avatar?: string }) => ({
+        country: data.country?.match(/\/([A-Z]{2})$/)?.[1] ?? null,
+        avatar: data.avatar?.startsWith("https://images.chesscomfiles.com/") ? data.avatar : null,
+      }))
       .catch(() => {
-        countries.delete(key); // let a later view try again
+        profiles.delete(key); // let a later view try again
         return null;
       });
-    countries.set(key, country);
-    lastLookup = country;
+    profiles.set(key, profile);
+    lastLookup = profile;
   }
-  return country;
+  return profile;
 }

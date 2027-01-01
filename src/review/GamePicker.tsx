@@ -303,7 +303,8 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
         <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
           Stockfish.js
         </a>{" "}
-        (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons.
+        (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
+        JJTaynos and el_boss on Freesound.
       </footer>
     </main>
   );

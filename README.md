@@ -27,4 +27,5 @@ root of a domain.
 
 Stockfish.js is GPL-3.0; keep its licence and the on-page credit when deploying.
 Sources for the engine, pieces and openings are in `public/chess/README.md`.
+Sound sources are in `public/sounds/README.md` (CC0).
 Flags are from [flag-icons](https://github.com/lipis/flag-icons) (MIT).

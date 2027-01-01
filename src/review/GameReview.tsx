@@ -5,6 +5,7 @@ import type { Color } from "chess.js";
 import type { Game } from "./analysis";
 import Analysing from "./Analysing";
 import Report from "./Report";
+import { preloadSounds } from "./sound";
 import { useAnalysis } from "./useAnalysis";
 import Walkthrough from "./Walkthrough";
 
@@ -23,6 +24,8 @@ export default function GameReview({ game, depth, side, walking, onWalk, onBack,
   const analysis = useAnalysis(game, depth);
   const [startPly, setStartPly] = useState(1);
   const { review, lines } = analysis;
+
+  useEffect(preloadSounds, []);
 
   const accuracy = review?.accuracy[side] ?? null;
   useEffect(() => {

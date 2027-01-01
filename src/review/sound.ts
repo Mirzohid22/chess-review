@@ -1,45 +1,29 @@
 import type { Move } from "chess.js";
 
-// Every sound is synthesised, so there are no audio files to load or license.
+// The pieces are recordings (see public/sounds); the chimes are synthesised.
 
 export type Sound = "move" | "capture" | "castle" | "check" | "end" | "correct" | "wrong";
 
-/**
- * How struck wood rings: each mode is a multiple of the base pitch, its
- * loudness, and how many seconds it takes to fade. High modes die first, which
- * is what makes it a dry "tock" rather than a note.
- */
-const WOOD_MODES = [
-  [1, 1, 0.022],
-  [2.57, 0.7, 0.014],
-  [4.95, 0.45, 0.008],
-  [8.1, 0.25, 0.004],
-];
+const FILES = ["move", "capture", "castle", "check"] as const;
+type Recording = (typeof FILES)[number];
+export type Recordings = Record<Recording, AudioBuffer>;
 
-/** A wooden piece landing on the board. `snap` is how hard the first contact is. */
-function knock(ctx: BaseAudioContext, at: number, pitch: number, volume: number, snap = 0.5) {
-  const rate = ctx.sampleRate;
-  const buffer = ctx.createBuffer(1, Math.ceil(rate * 0.14), rate);
-  const samples = buffer.getChannelData(0);
-  // No two knocks are quite alike; exact repeats sound mechanical.
-  const base = pitch * (0.97 + Math.random() * 0.06);
-  let noise = 0;
-  let peak = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / rate;
-    let value = 0;
-    for (const [ratio, gain, fade] of WOOD_MODES) {
-      value += gain * Math.sin(2 * Math.PI * base * ratio * t) * Math.exp(-t / fade);
-    }
-    noise += 0.45 * (Math.random() * 2 - 1 - noise); // softened, so it taps rather than hisses
-    value += noise * snap * 3 * Math.exp(-t / 0.003);
-    samples[i] = value * Math.min(1, t / 0.0004);
-    peak = Math.max(peak, Math.abs(samples[i]));
-  }
-  for (let i = 0; i < samples.length; i++) samples[i] *= volume / peak;
+export async function loadRecordings(ctx: BaseAudioContext): Promise<Recordings> {
+  const buffers = await Promise.all(
+    FILES.map(async (name) => {
+      const res = await fetch(`/sounds/${name}.wav`);
+      if (!res.ok) throw new Error(`Missing sound: ${name}`);
+      return ctx.decodeAudioData(await res.arrayBuffer());
+    })
+  );
+  return Object.fromEntries(FILES.map((name, i) => [name, buffers[i]])) as Recordings;
+}
 
+function piece(ctx: BaseAudioContext, at: number, recording: AudioBuffer) {
   const source = ctx.createBufferSource();
-  source.buffer = buffer;
+  source.buffer = recording;
+  // No two knocks are quite alike; exact repeats sound mechanical.
+  source.playbackRate.value = 0.97 + Math.random() * 0.06;
   source.connect(ctx.destination);
   source.start(at);
 }
@@ -64,50 +48,59 @@ function tone(
   oscillator.stop(at + length);
 }
 
-export function schedule(ctx: BaseAudioContext, sound: Sound, at: number) {
+export function schedule(ctx: BaseAudioContext, recordings: Recordings, sound: Sound, at: number) {
   switch (sound) {
-    case "move":
-      return knock(ctx, at, 330, 0.55);
-    case "capture":
-      // The taken piece is clipped first, then the capturing one lands.
-      knock(ctx, at, 620, 0.5, 1.2);
-      return knock(ctx, at + 0.032, 360, 0.6, 0.9);
-    case "castle":
-      knock(ctx, at, 330, 0.5);
-      return knock(ctx, at + 0.1, 370, 0.55);
-    case "check":
-      knock(ctx, at, 480, 0.55, 0.8);
-      return knock(ctx, at + 0.07, 720, 0.45, 0.6);
     case "end":
-      knock(ctx, at, 330, 0.5);
-      return [523, 784].forEach((f, i) => tone(ctx, at + 0.12 + i * 0.13, f, 0.14, 0.5, "sine"));
+      piece(ctx, at, recordings.move);
+      return [523, 784].forEach((f, i) => tone(ctx, at + 0.15 + i * 0.13, f, 0.14, 0.5, "sine"));
     case "correct":
-      knock(ctx, at, 330, 0.45);
-      tone(ctx, at + 0.05, 587, 0.16, 0.16);
-      return tone(ctx, at + 0.15, 880, 0.16, 0.3);
+      piece(ctx, at, recordings.move);
+      tone(ctx, at + 0.08, 587, 0.14, 0.16);
+      return tone(ctx, at + 0.18, 880, 0.14, 0.3);
     case "wrong":
       tone(ctx, at, 220, 0.2, 0.14);
       return tone(ctx, at + 0.12, 165, 0.2, 0.24);
+    default:
+      return piece(ctx, at, recordings[sound]);
   }
 }
 
-let context: AudioContext | null = null;
+let audio: { ctx: AudioContext; recordings: Promise<Recordings> } | null = null;
 let lastPlayed = 0;
 
-/** Call it from a tap or key press: browsers block sound until one happens. */
-export function play(sound: Sound) {
-  // Dragging along the graph passes dozens of moves; don't rattle through them.
-  const now = performance.now();
-  if (now - lastPlayed < 70) return;
-  lastPlayed = now;
+function getAudio() {
+  if (!audio) {
+    const ctx = new AudioContext();
+    const recordings = loadRecordings(ctx);
+    recordings.catch(() => {}); // handled in play(), which stays silent
+    audio = { ctx, recordings };
+  }
+  return audio;
+}
+
+/** Fetches the recordings ahead of time, so the first move isn't late. */
+export function preloadSounds() {
   try {
-    context ??= new AudioContext();
-    const ctx = context;
-    // iOS suspends audio when the page goes to the background.
-    if (ctx.state === "running") schedule(ctx, sound, ctx.currentTime);
-    else ctx.resume().then(() => schedule(ctx, sound, ctx.currentTime), () => {});
+    getAudio();
   } catch {
     // No audio support: the review works just as well in silence.
+  }
+}
+
+/** Call it from a tap or key press: browsers block sound until one happens. */
+export async function play(sound: Sound) {
+  // Dragging along the graph passes dozens of moves; don't rattle through them.
+  const asked = performance.now();
+  if (asked - lastPlayed < 70) return;
+  lastPlayed = asked;
+  try {
+    const { ctx, recordings } = getAudio();
+    // iOS suspends audio when the page goes to the background.
+    const [ready] = await Promise.all([recordings, ctx.state === "running" ? null : ctx.resume()]);
+    // A knock long after its move is worse than none.
+    if (performance.now() - asked < 400) schedule(ctx, ready, sound, ctx.currentTime);
+  } catch {
+    // Missing or blocked audio must not disturb the review.
   }
 }
 

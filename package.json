@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "stats": "ADMIN_OPEN=1 node server/server.js",
-    "lint": "eslint ."
+    "stats": "ADMIN_OPEN=1 node --watch server/server.js",
+    "lint": "eslint .",
+    "test": "node --test server/server.test.js"
   },
   "engines": {
     "node": ">=20.9.0"

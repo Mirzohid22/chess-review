@@ -7,12 +7,12 @@ ROOT=/var/www/chess.mirzohid.online
 cd "$(dirname "$0")/.."
 
 npm run build
-find out -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.json' -o -name '*.svg' \
-  -o -name '*.txt' -o -name '*.wasm' \) -exec gzip -9 -k -f -n {} +
+git rev-parse HEAD > out/version.txt
+deploy/compress.sh
 
 # The statistics service. Its database lives in a Docker volume and is kept.
 ssh "$HOST" 'mkdir -p ~/chess-review-deploy/server'
-rsync -lt deploy/nginx.conf deploy/setup.sh "$HOST:chess-review-deploy/"
+rsync -lpt deploy/nginx.conf deploy/setup.sh deploy/ci-deploy.sh "$HOST:chess-review-deploy/"
 rsync -rlt --delete --exclude node_modules --exclude '*.db*' server/ "$HOST:chess-review-deploy/server/"
 ssh "$HOST" 'cd ~/chess-review-deploy/server && docker compose up -d --build --quiet-pull'
 

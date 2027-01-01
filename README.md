@@ -47,8 +47,8 @@ SSH key can run only `deploy/ci-deploy.sh` there, through this line in the serve
 restrict,command="/home/USER/chess-review-deploy/ci-deploy.sh" ssh-ed25519 …
 ```
 
-The `production` environment on GitHub holds `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST` and
-`DEPLOY_USER`. Deploys run only while the repository variable `DEPLOY_ENABLED` is `true`. Changes to
+The `production` environment on GitHub holds the secrets `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and
+`DEPLOY_HOST`, and the variable `DEPLOY_USER`. Deploys run only while the repository variable `DEPLOY_ENABLED` is `true`. Changes to
 `ci-deploy.sh`, `compose.yml`, `nginx.conf` and `setup.sh` are not deployed automatically: run `deploy/deploy.sh`.
 
 ## Visitor statistics

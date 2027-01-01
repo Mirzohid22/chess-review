@@ -304,7 +304,7 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
           Stockfish.js
         </a>{" "}
         (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
-        JJTaynos and el_boss on Freesound.
+        JJTaynos, simone_ds and el_boss on Freesound.
       </footer>
     </main>
   );

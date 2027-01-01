@@ -19,12 +19,14 @@ export async function loadRecordings(ctx: BaseAudioContext): Promise<Recordings>
   return Object.fromEntries(FILES.map((name, i) => [name, buffers[i]])) as Recordings;
 }
 
-function piece(ctx: BaseAudioContext, at: number, recording: AudioBuffer) {
+function piece(ctx: BaseAudioContext, at: number, recording: AudioBuffer, volume = 1) {
   const source = ctx.createBufferSource();
   source.buffer = recording;
   // No two knocks are quite alike; exact repeats sound mechanical.
   source.playbackRate.value = 0.97 + Math.random() * 0.06;
-  source.connect(ctx.destination);
+  const gain = ctx.createGain();
+  gain.gain.value = volume;
+  source.connect(gain).connect(ctx.destination);
   source.start(at);
 }
 
@@ -58,7 +60,7 @@ function sparkle(ctx: BaseAudioContext, at: number) {
   });
 }
 
-export function schedule(ctx: BaseAudioContext, recordings: Recordings, sound: Sound, at: number) {
+export function schedule(ctx: BaseAudioContext, recordings: Recordings, sound: Sound, at: number, volume = 1) {
   switch (sound) {
     case "correct":
       piece(ctx, at, recordings.move);
@@ -68,7 +70,7 @@ export function schedule(ctx: BaseAudioContext, recordings: Recordings, sound: S
       tone(ctx, at, 220, 0.2, 0.14);
       return tone(ctx, at + 0.12, 165, 0.2, 0.24);
     default:
-      return piece(ctx, at, recordings[sound]);
+      return piece(ctx, at, recordings[sound], volume);
   }
 }
 
@@ -95,7 +97,7 @@ export function preloadSounds() {
 }
 
 /** Call it from a tap or key press: browsers block sound until one happens. */
-export async function play(sound: Sound, brilliant = false) {
+export async function play(sound: Sound, { brilliant = false, volume = 1 } = {}) {
   // Dragging along the graph passes dozens of moves; don't rattle through them.
   const asked = performance.now();
   if (asked - lastPlayed < 70) return;
@@ -106,7 +108,7 @@ export async function play(sound: Sound, brilliant = false) {
     const [ready] = await Promise.all([recordings, ctx.state === "running" ? null : ctx.resume()]);
     // A knock long after its move is worse than none.
     if (performance.now() - asked < 400) {
-      schedule(ctx, ready, sound, ctx.currentTime);
+      schedule(ctx, ready, sound, ctx.currentTime, volume);
       if (brilliant) sparkle(ctx, ctx.currentTime);
     }
   } catch {

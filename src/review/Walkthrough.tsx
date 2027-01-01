@@ -7,10 +7,11 @@ import Board from "./Board";
 import type { EngineLine } from "./engine";
 import EvalBar from "./EvalBar";
 import EvalGraph from "./EvalGraph";
-import { BackIcon, BestIcon, FlipIcon, LeftIcon, RetryIcon, RightIcon, SoundOffIcon, SoundOnIcon } from "./icons";
+import { BackIcon, BestIcon, FlipIcon, LeftIcon, RetryIcon, RightIcon } from "./icons";
 import MoveBadge, { CLASS_STYLE } from "./MoveBadge";
 import ScreenHeader from "./ScreenHeader";
-import { play, readMuted, saveMuted, soundFor } from "./sound";
+import { play, readMuted, soundFor } from "./sound";
+import SoundToggle from "./SoundToggle";
 
 const ERRORS: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
 /** A retry counts if it is within this many win-chance points of the best move. */
@@ -102,16 +103,10 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
       else
         play(
           view.ply === last ? "end" : soundFor(game.moves[view.ply - 1], side),
-          review.moves[view.ply - 1].classification === "brilliant"
+          { brilliant: review.moves[view.ply - 1].classification === "brilliant" }
         );
     }
   }, [view, muted, bestMove, game, review, last, side]);
-
-  const toggleSound = () => {
-    saveMuted(!muted);
-    setMuted(!muted);
-    if (muted) play("move");
-  };
 
   // ── Trying a move ──
   const legal =
@@ -198,9 +193,7 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
           </button>
         }
       >
-        <button onClick={toggleSound} aria-label="Sound" aria-pressed={!muted} className="icon-btn">
-          {muted ? <SoundOffIcon /> : <SoundOnIcon />}
-        </button>
+        <SoundToggle muted={muted} onChange={setMuted} />
         <button onClick={() => setFlipped((f) => !f)} aria-label="Flip the board" className="icon-btn">
           <FlipIcon />
         </button>

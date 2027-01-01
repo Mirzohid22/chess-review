@@ -1,9 +1,15 @@
+import { useEffect, useRef, useState } from "react";
 import type { Color } from "chess.js";
 import type { Game } from "./analysis";
 import Board from "./Board";
 import { CloseIcon } from "./icons";
 import ScreenHeader from "./ScreenHeader";
+import { play, readMuted, soundFor } from "./sound";
+import SoundToggle from "./SoundToggle";
 import type { Analysis } from "./useAnalysis";
+
+/** Milliseconds between knocks: a fast engine would otherwise rattle. */
+const KNOCK_GAP = 160;
 
 type Props = { game: Game; side: Color; analysis: Analysis; onExit: () => void };
 
@@ -12,6 +18,16 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
   const { progress, error, retry } = analysis;
   const percent = Math.round(progress * 100);
   const ply = Math.min(game.moves.length, Math.floor(progress * game.moves.length));
+  const [muted, setMuted] = useState(readMuted);
+  const heard = useRef({ ply: 0, at: 0 });
+
+  useEffect(() => {
+    const now = performance.now();
+    const isNew = ply > heard.current.ply;
+    const isDue = now - heard.current.at >= KNOCK_GAP;
+    heard.current = { ply, at: isNew && isDue ? now : heard.current.at };
+    if (isNew && isDue && !muted) play(soundFor(game.moves[ply - 1], side), { volume: 0.6 });
+  }, [ply, muted, game, side]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
@@ -21,7 +37,9 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
             <CloseIcon />
           </button>
         }
-      />
+      >
+        <SoundToggle muted={muted} onChange={setMuted} />
+      </ScreenHeader>
       <div className="my-auto pb-10">
         <p className="truncate px-4 pb-4 text-center font-bold text-muted">
           {game.white.name} vs {game.black.name}

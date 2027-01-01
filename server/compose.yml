@@ -3,7 +3,7 @@ services:
   stats:
     build: .
     restart: unless-stopped
-    # Only this machine can reach it; nginx adds the password and the HTTPS.
+    # Only this machine can reach it; nginx adds the HTTPS.
     ports: ["127.0.0.1:3500:3500"]
     volumes: ["stats:/data"]
     read_only: true

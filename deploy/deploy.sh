@@ -12,6 +12,7 @@ find out -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' -o -name '*.
 
 # The statistics service. Its database lives in a Docker volume and is kept.
 ssh "$HOST" 'mkdir -p ~/chess-review-deploy/server'
+rsync -lt deploy/nginx.conf deploy/setup.sh "$HOST:chess-review-deploy/"
 rsync -rlt --delete --exclude node_modules --exclude '*.db*' server/ "$HOST:chess-review-deploy/server/"
 ssh "$HOST" 'cd ~/chess-review-deploy/server && docker compose up -d --build --quiet-pull'
 
@@ -22,6 +23,5 @@ else
   # Not set up yet: leave everything where setup.sh expects it.
   ssh "$HOST" 'mkdir -p ~/chess-review-deploy/site'
   rsync -rltz --delete-after out/ "$HOST:chess-review-deploy/site/"
-  rsync -lt deploy/nginx.conf deploy/setup.sh "$HOST:chess-review-deploy/"
   echo "Uploaded. Finish on the server with: sudo bash ~/chess-review-deploy/setup.sh"
 fi

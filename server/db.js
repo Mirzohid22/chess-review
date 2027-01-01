@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { openAuth } from "./auth.js";
 
 const DAY = 86_400_000;
 /** IP addresses are personal data: they are erased after this long. */
@@ -7,6 +8,7 @@ export const IP_DAYS = 90;
 export function openDb(path) {
   const db = new DatabaseSync(path);
   db.exec(`
+    PRAGMA busy_timeout = 3000;
     PRAGMA journal_mode = WAL;
     CREATE TABLE IF NOT EXISTS events (
       id INTEGER PRIMARY KEY,
@@ -29,6 +31,7 @@ export function openDb(path) {
     VALUES (:at, :type, :visitor, :ip, :country, :device, :username, :typed, :referrer)`);
 
   return {
+    auth: openAuth(db),
     add: (event) => insert.run(event),
     forgetOldIps: (now = Date.now()) =>
       db.prepare("UPDATE events SET ip = NULL WHERE ip IS NOT NULL AND at < ?").run(now - IP_DAYS * DAY),
@@ -44,32 +47,47 @@ function stats(db, days, offset, now) {
   const local = `(at - ${shift}) / 1000, 'unixepoch'`;
   const all = (sql, ...args) => db.prepare(sql).all(...args);
 
-  const [summary] = all(
+  const count = (from, to) => all(
     `SELECT COUNT(DISTINCT visitor) AS visitors,
             COALESCE(SUM(type = 'visit'), 0) AS visits,
-            COALESCE(SUM(type = 'review'), 0) AS reviews
-     FROM events WHERE at >= ?`, since);
+            COALESCE(SUM(type = 'review'), 0) AS reviews,
+            COUNT(DISTINCT CASE WHEN username IS NOT NULL THEN visitor END) AS players,
+            COUNT(DISTINCT CASE WHEN type = 'review' THEN visitor END) AS reviewers
+     FROM events WHERE at >= ? AND at <= ?`, from, to)[0];
   // Came back: seen on more than one day, counting days before this period.
   const [{ back }] = all(
     `SELECT COUNT(*) AS back FROM (
        SELECT visitor FROM events WHERE visitor IN (SELECT visitor FROM events WHERE at >= ?)
        GROUP BY visitor HAVING COUNT(DISTINCT date(${local})) > 1)`, since);
   const [{ active }] = all("SELECT COUNT(DISTINCT visitor) AS active FROM events WHERE at >= ?", now - 30 * 60_000);
+  const [{ first }] = all("SELECT MIN(at) AS first FROM events");
 
-  const byDay = new Map(
-    all(`SELECT date(${local}) AS day, COUNT(DISTINCT visitor) AS visitors, SUM(type = 'review') AS reviews
-         FROM events WHERE at >= ? GROUP BY day`, since).map((row) => [row.day, row]));
-  const byHour = new Map(
-    all(`SELECT CAST(strftime('%H', ${local}) AS INTEGER) AS hour, COUNT(DISTINCT visitor || date(${local})) AS visitors
-         FROM events WHERE at >= ? GROUP BY hour`, since).map((row) => [row.hour, row.visitors]));
+  // One day is drawn by the hour, up to now; longer periods by the day.
+  const hourly = days === 1;
+  const step = hourly ? DAY / 24 : DAY;
+  const steps = new Map(
+    all(`SELECT (at - ${since}) / ${step} AS step, COUNT(DISTINCT visitor) AS visitors,
+                SUM(type = 'visit') AS visits, SUM(type = 'review') AS reviews
+         FROM events WHERE at >= ? GROUP BY step`, since).map((row) => [row.step, row]));
+
+  // A week at least, so that every weekday has a row.
+  const heatDays = Math.max(7, days);
+  const heatSince = since - (heatDays - days) * DAY;
 
   return {
-    summary: { ...summary, returning: back, active },
-    days: Array.from({ length: days }, (_, i) => {
-      const day = new Date(since - shift + i * DAY).toISOString().slice(0, 10);
-      return { day, visitors: byDay.get(day)?.visitors ?? 0, reviews: byDay.get(day)?.reviews ?? 0 };
+    summary: { ...count(since, now), returning: back, active },
+    // The same stretch of time just before, or null if counting began later.
+    previous: first !== null && first < since - days * DAY + DAY ? count(since - days * DAY, now - days * DAY) : null,
+    hourly,
+    timeline: Array.from({ length: Math.floor((now - since) / step) + 1 }, (_, i) => {
+      const { visitors = 0, visits = 0, reviews = 0 } = steps.get(i) ?? {};
+      return { at: since + i * step, visitors, visits, reviews };
     }),
-    hours: Array.from({ length: 24 }, (_, hour) => ({ hour, visitors: byHour.get(hour) ?? 0 })),
+    heatDays,
+    heat: all(
+      `SELECT CAST(strftime('%w', ${local}) AS INTEGER) AS weekday, CAST(strftime('%H', ${local}) AS INTEGER) AS hour,
+              COUNT(DISTINCT visitor || date(${local})) AS visitors
+       FROM events WHERE at >= ? GROUP BY weekday, hour`, heatSince),
     countries: all(
       `SELECT country, COUNT(DISTINCT visitor) AS visitors, SUM(type = 'review') AS reviews
        FROM events WHERE at >= ? GROUP BY country ORDER BY visitors DESC, reviews DESC LIMIT 50`, since),

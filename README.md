@@ -39,8 +39,9 @@ server to create the nginx site and its certificate. After that, `deploy/deploy.
 ## Visitor statistics
 
 `server/` is a small Node service that records visits, accounts chosen and games reviewed in SQLite, and shows them
-at `/admin`. nginx asks for the password, which `deploy/setup.sh` sets; to change it, delete
-`/etc/nginx/chess-admin.htpasswd` on the server and run the setup again. IP addresses are erased after 90 days, as
+at `/admin`, behind a sign-in page. `deploy/setup.sh` sets the password; run it again to change it, which also signs
+everyone out. A sign-in lasts 7 days, and five wrong guesses lock an address out for 15 minutes. IP addresses are erased after 90 days, as
 the site's footer says. Countries come from DB-IP (CC BY 4.0).
 
-To try it locally: `npm --prefix server ci`, then `npm run stats` beside `npm run dev`, and open `/admin`.
+To try it locally: `npm --prefix server ci`, then `npm run stats` beside `npm run dev`, and open `/admin`. That
+skips the password; the sign-in page is at `/admin/login`.

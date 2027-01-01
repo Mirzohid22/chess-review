@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Sign in · Chess Game Review</title>
+    <link rel="stylesheet" href="/admin/login.css" />
+    <script type="module" src="/admin/login.js"></script>
+  </head>
+  <body>
+    <div class="scene" aria-hidden="true"><div class="board" id="board"></div></div>
+    <main>
+      <form id="form" novalidate>
+        <img class="logo" src="/icon.svg" alt="" width="52" height="52" />
+        <h1>Welcome back</h1>
+        <p class="lead">Sign in to see who is reviewing their games.</p>
+        <!-- Lets password managers file the password under a name. -->
+        <input class="away" type="text" name="username" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" readonly />
+        <label for="password">Password</label>
+        <div class="field">
+          <input id="password" name="password" type="password" autocomplete="current-password" aria-describedby="message" autofocus required />
+          <button type="button" id="reveal" aria-pressed="false">Show</button>
+        </div>
+        <p id="message" role="alert"></p>
+        <button type="submit" id="submit"><span>Sign in</span></button>
+      </form>
+      <a class="back" href="/">← Back to Game Review</a>
+    </main>
+  </body>
+</html>

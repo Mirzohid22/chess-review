@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { fetchProfile, fetchStats, type Profile, type Stats } from "./chesscom";
+import { track } from "./track";
 
 const USERNAME_KEY = "chess-review:username";
 const PLAYERS_KEY = "chess-review:players";
@@ -98,6 +99,7 @@ export function usePlayer() {
     (username: string) => {
       localStorage.setItem(USERNAME_KEY, username);
       setPlayer(username);
+      track("player", { typed: !readPlayers().some((p) => same(p.username, username)) });
       change((players) => {
         const old = players.find((p) => same(p.username, username));
         return [old ?? { username, profile: null, stats: null }, ...players.filter((p) => p !== old)];

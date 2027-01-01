@@ -35,3 +35,12 @@ Flags are from [flag-icons](https://github.com/lipis/flag-icons) (MIT).
 `deploy/deploy.sh` builds the site and uploads it to the server (`lab` by default). The first time, add a DNS
 record for chess.mirzohid.online, run the script, then run `sudo bash ~/chess-review-deploy/setup.sh` on the
 server to create the nginx site and its certificate. After that, `deploy/deploy.sh` alone publishes an update.
+
+## Visitor statistics
+
+`server/` is a small Node service that records visits, accounts chosen and games reviewed in SQLite, and shows them
+at `/admin`. nginx asks for the password, which `deploy/setup.sh` sets; to change it, delete
+`/etc/nginx/chess-admin.htpasswd` on the server and run the setup again. IP addresses are erased after 90 days, as
+the site's footer says. Countries come from DB-IP (CC BY 4.0).
+
+To try it locally: `npm --prefix server ci`, then `npm run stats` beside `npm run dev`, and open `/admin`.

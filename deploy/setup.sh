@@ -6,12 +6,28 @@ set -euo pipefail
 DOMAIN=chess.mirzohid.online
 ROOT=/var/www/$DOMAIN
 SITE=/etc/nginx/sites-available/$DOMAIN
+PASSWORDS=/etc/nginx/chess-admin.htpasswd
 HERE=$(cd "$(dirname "$0")" && pwd)
 OWNER=${SUDO_USER:?Run this with sudo from your own account}
 
 if ! getent ahostsv4 "$DOMAIN" >/dev/null; then
   echo "$DOMAIN has no DNS record yet. Add it, wait a few minutes, and run this again." >&2
   exit 1
+fi
+
+if [ ! -e "$PASSWORDS" ]; then
+  echo "Choose a password for https://$DOMAIN/admin (user name: admin)."
+  while true; do
+    read -rsp "Password, at least 10 characters: " first; echo
+    read -rsp "Again: " second; echo
+    if [ "$first" != "$second" ]; then echo "Those differ. Try again."
+    elif [ ${#first} -lt 10 ]; then echo "That is too short. Try again."
+    else break; fi
+  done
+  hash=$(printf '%s' "$first" | openssl passwd -6 -stdin)
+  unset first second
+  install -m 640 -o root -g www-data /dev/null "$PASSWORDS"
+  printf 'admin:%s\n' "$hash" > "$PASSWORDS"
 fi
 
 mkdir -p "$ROOT"

@@ -434,6 +434,10 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
         </a>{" "}
         (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
         JJTaynos, simone_ds and el_boss on Freesound.
+        <span className="mt-3 block">
+          To see how this site is used, we record visits: IP address, country, device, the Chess.com username chosen
+          and the time. IP addresses are erased after 90 days.
+        </span>
       </footer>
     </main>
   );

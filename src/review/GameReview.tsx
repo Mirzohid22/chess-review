@@ -6,6 +6,7 @@ import type { Game } from "./analysis";
 import Analysing from "./Analysing";
 import Report from "./Report";
 import { preloadSounds } from "./sound";
+import { track } from "./track";
 import { useAnalysis } from "./useAnalysis";
 import Walkthrough from "./Walkthrough";
 
@@ -26,6 +27,11 @@ export default function GameReview({ game, depth, side, walking, onWalk, onBack,
   const { review, lines } = analysis;
 
   useEffect(preloadSounds, []);
+
+  const done = review !== null;
+  useEffect(() => {
+    if (done) track("review");
+  }, [done]);
 
   const accuracy = review?.accuracy[side] ?? null;
   useEffect(() => {

@@ -6,6 +6,7 @@ import { parseGame, type Game } from "./analysis";
 import GamePicker from "./GamePicker";
 import GameReview from "./GameReview";
 import ProfileScreen from "./ProfileScreen";
+import { trackVisit } from "./track";
 import { usePlayer } from "./usePlayer";
 
 type Screen = "home" | "profile" | "report" | "walk";
@@ -28,6 +29,8 @@ export default function ChessReview() {
   const [accuracies, setAccuracies] = useState<Record<string, number>>({});
   const { player, card, recent, choose, leave, forget } = usePlayer();
   const homeScroll = useRef(0);
+
+  useEffect(trackVisit, []);
 
   // Screens are history entries, so the phone's back gesture steps through them.
   useEffect(() => {

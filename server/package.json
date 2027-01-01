@@ -1,0 +1,11 @@
+{
+  "name": "chess-review-stats",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@ip-location-db/dbip-country-mmdb": "^2.3.2026060120",
+    "maxmind": "^5.1.1"
+  }
+}

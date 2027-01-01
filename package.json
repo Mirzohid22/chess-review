@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "stats": "node server/server.js",
     "lint": "eslint ."
   },
   "engines": {

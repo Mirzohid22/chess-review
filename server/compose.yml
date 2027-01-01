@@ -1,0 +1,13 @@
+name: chess-review
+services:
+  stats:
+    build: .
+    restart: unless-stopped
+    # Only this machine can reach it; nginx adds the password and the HTTPS.
+    ports: ["127.0.0.1:3500:3500"]
+    volumes: ["stats:/data"]
+    read_only: true
+    mem_limit: 192m
+    logging: { options: { max-size: 1m, max-file: "2" } }
+volumes:
+  stats:

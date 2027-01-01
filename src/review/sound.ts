@@ -3,9 +3,9 @@ import type { Color, Move } from "chess.js";
 // The pieces are recordings (see public/sounds); the chimes are synthesised.
 
 /** "move" is the reviewed player's, "reply" the opponent's. */
-const FILES = ["move", "reply", "capture", "castle", "check", "promote", "illegal", "start"] as const;
+const FILES = ["move", "reply", "capture", "castle", "check", "promote", "illegal", "start", "end"] as const;
 type Recording = (typeof FILES)[number];
-export type Sound = Recording | "end" | "correct" | "wrong";
+export type Sound = Recording | "correct" | "wrong";
 export type Recordings = Record<Recording, AudioBuffer>;
 
 export async function loadRecordings(ctx: BaseAudioContext): Promise<Recordings> {
@@ -48,11 +48,18 @@ function tone(
   oscillator.stop(at + length);
 }
 
+/** A quick rising sparkle, laid over the sound of a brilliant move. */
+function sparkle(ctx: BaseAudioContext, at: number) {
+  [1175, 1480, 1760, 2349].forEach((f, i) => {
+    const start = at + 0.06 + i * 0.065;
+    const ring = i === 3 ? 0.7 : 0.3;
+    tone(ctx, start, f, 0.1, ring, "sine");
+    tone(ctx, start, f * 2.76, 0.02, ring / 3, "sine"); // the overtone that makes it a bell
+  });
+}
+
 export function schedule(ctx: BaseAudioContext, recordings: Recordings, sound: Sound, at: number) {
   switch (sound) {
-    case "end":
-      piece(ctx, at, recordings.move);
-      return [523, 784].forEach((f, i) => tone(ctx, at + 0.15 + i * 0.13, f, 0.14, 0.5, "sine"));
     case "correct":
       piece(ctx, at, recordings.move);
       tone(ctx, at + 0.08, 587, 0.14, 0.16);
@@ -88,7 +95,7 @@ export function preloadSounds() {
 }
 
 /** Call it from a tap or key press: browsers block sound until one happens. */
-export async function play(sound: Sound) {
+export async function play(sound: Sound, brilliant = false) {
   // Dragging along the graph passes dozens of moves; don't rattle through them.
   const asked = performance.now();
   if (asked - lastPlayed < 70) return;
@@ -98,7 +105,10 @@ export async function play(sound: Sound) {
     // iOS suspends audio when the page goes to the background.
     const [ready] = await Promise.all([recordings, ctx.state === "running" ? null : ctx.resume()]);
     // A knock long after its move is worse than none.
-    if (performance.now() - asked < 400) schedule(ctx, ready, sound, ctx.currentTime);
+    if (performance.now() - asked < 400) {
+      schedule(ctx, ready, sound, ctx.currentTime);
+      if (brilliant) sparkle(ctx, ctx.currentTime);
+    }
   } catch {
     // Missing or blocked audio must not disturb the review.
   }

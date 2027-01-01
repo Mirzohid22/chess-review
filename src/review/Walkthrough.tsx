@@ -98,10 +98,14 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
       if (bestMove) play(soundFor(bestMove, side));
     } else if (view.mode === "game" && view.ply !== before.ply) {
       // Stepping back is just a piece being put back, whatever the move was.
-      if (view.forward && view.ply === last) play("end");
-      else play(view.forward ? soundFor(game.moves[view.ply - 1], side) : "move");
+      if (!view.forward) play("move");
+      else
+        play(
+          view.ply === last ? "end" : soundFor(game.moves[view.ply - 1], side),
+          review.moves[view.ply - 1].classification === "brilliant"
+        );
     }
-  }, [view, muted, bestMove, game, last, side]);
+  }, [view, muted, bestMove, game, review, last, side]);
 
   const toggleSound = () => {
     saveMuted(!muted);

@@ -4,26 +4,44 @@ import type { Move } from "chess.js";
 
 export type Sound = "move" | "capture" | "castle" | "check" | "end" | "correct" | "wrong";
 
-/** A piece landing on wood: a filtered click over a short low thump. */
-function knock(ctx: BaseAudioContext, at: number, pitch: number, volume: number) {
-  const length = 0.06;
-  const noise = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
-  const samples = noise.getChannelData(0);
-  for (let i = 0; i < samples.length; i++) {
-    samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 4;
-  }
-  const click = ctx.createBufferSource();
-  click.buffer = noise;
-  const filter = ctx.createBiquadFilter();
-  filter.type = "bandpass";
-  filter.frequency.value = pitch * 8;
-  filter.Q.value = 0.9;
-  const clickGain = ctx.createGain();
-  clickGain.gain.value = volume;
-  click.connect(filter).connect(clickGain).connect(ctx.destination);
-  click.start(at);
+/**
+ * How struck wood rings: each mode is a multiple of the base pitch, its
+ * loudness, and how many seconds it takes to fade. High modes die first, which
+ * is what makes it a dry "tock" rather than a note.
+ */
+const WOOD_MODES = [
+  [1, 1, 0.022],
+  [2.57, 0.7, 0.014],
+  [4.95, 0.45, 0.008],
+  [8.1, 0.25, 0.004],
+];
 
-  tone(ctx, at, pitch, volume * 0.6, 0.09, "sine", pitch * 0.6);
+/** A wooden piece landing on the board. `snap` is how hard the first contact is. */
+function knock(ctx: BaseAudioContext, at: number, pitch: number, volume: number, snap = 0.5) {
+  const rate = ctx.sampleRate;
+  const buffer = ctx.createBuffer(1, Math.ceil(rate * 0.14), rate);
+  const samples = buffer.getChannelData(0);
+  // No two knocks are quite alike; exact repeats sound mechanical.
+  const base = pitch * (0.97 + Math.random() * 0.06);
+  let noise = 0;
+  let peak = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    let value = 0;
+    for (const [ratio, gain, fade] of WOOD_MODES) {
+      value += gain * Math.sin(2 * Math.PI * base * ratio * t) * Math.exp(-t / fade);
+    }
+    noise += 0.45 * (Math.random() * 2 - 1 - noise); // softened, so it taps rather than hisses
+    value += noise * snap * 3 * Math.exp(-t / 0.003);
+    samples[i] = value * Math.min(1, t / 0.0004);
+    peak = Math.max(peak, Math.abs(samples[i]));
+  }
+  for (let i = 0; i < samples.length; i++) samples[i] *= volume / peak;
+
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(ctx.destination);
+  source.start(at);
 }
 
 function tone(
@@ -32,14 +50,12 @@ function tone(
   frequency: number,
   volume: number,
   length: number,
-  type: OscillatorType = "triangle",
-  slideTo = frequency
+  type: OscillatorType = "triangle"
 ) {
   const oscillator = ctx.createOscillator();
   const gain = ctx.createGain();
   oscillator.type = type;
-  oscillator.frequency.setValueAtTime(frequency, at);
-  oscillator.frequency.exponentialRampToValueAtTime(slideTo, at + length);
+  oscillator.frequency.value = frequency;
   gain.gain.setValueAtTime(0.0001, at);
   gain.gain.exponentialRampToValueAtTime(volume, at + 0.005);
   gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
@@ -51,21 +67,22 @@ function tone(
 export function schedule(ctx: BaseAudioContext, sound: Sound, at: number) {
   switch (sound) {
     case "move":
-      return knock(ctx, at, 190, 0.5);
+      return knock(ctx, at, 330, 0.55);
     case "capture":
-      knock(ctx, at, 280, 0.6);
-      return knock(ctx, at + 0.045, 170, 0.6);
+      // The taken piece is clipped first, then the capturing one lands.
+      knock(ctx, at, 620, 0.5, 1.2);
+      return knock(ctx, at + 0.032, 360, 0.6, 0.9);
     case "castle":
-      knock(ctx, at, 190, 0.5);
-      return knock(ctx, at + 0.11, 210, 0.45);
+      knock(ctx, at, 330, 0.5);
+      return knock(ctx, at + 0.1, 370, 0.55);
     case "check":
-      knock(ctx, at, 200, 0.5);
-      return tone(ctx, at + 0.03, 740, 0.16, 0.22);
+      knock(ctx, at, 480, 0.55, 0.8);
+      return knock(ctx, at + 0.07, 720, 0.45, 0.6);
     case "end":
-      knock(ctx, at, 190, 0.5);
-      return [392, 523, 659].forEach((f, i) => tone(ctx, at + 0.08 + i * 0.1, f, 0.16, 0.5));
+      knock(ctx, at, 330, 0.5);
+      return [523, 784].forEach((f, i) => tone(ctx, at + 0.12 + i * 0.13, f, 0.14, 0.5, "sine"));
     case "correct":
-      knock(ctx, at, 200, 0.4);
+      knock(ctx, at, 330, 0.45);
       tone(ctx, at + 0.05, 587, 0.16, 0.16);
       return tone(ctx, at + 0.15, 880, 0.16, 0.3);
     case "wrong":

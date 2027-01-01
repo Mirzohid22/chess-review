@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Flag from "./Flag";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
 
 const STORAGE_KEY = "chess-review:username";
@@ -137,8 +138,10 @@ export default function GamePicker({ onPick }: Props) {
                     }`}
                   />
                   <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-medium text-slate-900 truncate">
-                      {game.opponent} <span className="font-normal text-slate-500">({game.opponentRating})</span>
+                    <span className="flex items-center gap-1.5 text-sm font-medium text-slate-900">
+                      <span className="truncate">{game.opponent}</span>
+                      <span className="font-normal text-slate-500">({game.opponentRating})</span>
+                      <Flag username={game.opponent} />
                     </span>
                     <span className="block text-xs text-slate-500 capitalize">
                       {game.timeClass} ·{" "}

@@ -5,6 +5,7 @@ import { Chess, type Color } from "chess.js";
 import {
   formatScore,
   lineToSan,
+  PHASES,
   reviewGame,
   type Game,
   type OpeningBook,
@@ -329,6 +330,17 @@ export default function GameReview({ game, depth, side, onExit }: Props) {
                         </td>
                       ))}
                     </tr>
+                    <tr className="border-b border-slate-100">
+                      <th className="text-left font-medium text-slate-700 py-2">
+                        Performance
+                        <span className="block text-xs font-normal text-slate-500">Estimated Elo</span>
+                      </th>
+                      {(["w", "b"] as const).map((c) => (
+                        <td key={c} className="text-center text-lg font-bold text-slate-900 tabular-nums py-2">
+                          {review.performance[c] ?? "–"}
+                        </td>
+                      ))}
+                    </tr>
                     {CLASS_ORDER.map((kind) => {
                       const count = (c: Color) =>
                         review.moves.filter((m, i) => m.classification === kind && game.moves[i].color === c).length;
@@ -351,6 +363,21 @@ export default function GameReview({ game, depth, side, onExit }: Props) {
                         </tr>
                       );
                     })}
+                    {PHASES.map((phase, i) => (
+                      <tr key={phase} className={i === 0 ? "border-t border-slate-100" : ""}>
+                        <th className={`text-left font-normal text-slate-700 capitalize py-[3px] ${i === 0 ? "pt-2" : ""}`}>
+                          {phase}
+                        </th>
+                        {(["w", "b"] as const).map((c) => (
+                          <td
+                            key={c}
+                            className={`text-center font-semibold text-slate-900 tabular-nums ${i === 0 ? "pt-2" : ""}`}
+                          >
+                            {review.phases[phase][c]?.toFixed(0) ?? "–"}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

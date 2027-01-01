@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fetchCountry } from "./chesscom";
 
 // Chess.com's own codes for places outside ISO 3166.
@@ -25,22 +25,32 @@ function countryName(code: string): string {
   }
 }
 
-/** The player's Chess.com flag. Shows nothing until known, or if unavailable. */
+/**
+ * The player's Chess.com flag, looked up once it scrolls into view. Shows
+ * nothing until known, or if unavailable.
+ */
 export default function Flag({ username }: { username: string }) {
   const [code, setCode] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
+  const placeholder = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     let current = true;
-    fetchCountry(username).then((found) => {
-      if (current) setCode(found);
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      fetchCountry(username).then((found) => {
+        if (current) setCode(found);
+      });
     });
+    if (placeholder.current) observer.observe(placeholder.current);
     return () => {
       current = false;
+      observer.disconnect();
     };
   }, [username]);
 
-  if (!code || broken) return null;
+  if (!code || broken) return <span ref={placeholder} className="w-5 h-[15px] shrink-0" />;
   const { file, name } = SPECIAL[code] ?? { file: code.toLowerCase(), name: countryName(code) };
   return (
     // A small static SVG gains nothing from next/image.

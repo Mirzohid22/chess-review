@@ -64,7 +64,8 @@ export default function ChessReview() {
         )}
 
         <p className="text-xs text-slate-500 mt-6">
-          Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Not affiliated with Chess.com.
+          Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Performance is a rough guess from one game&apos;s
+          accuracy and can be off by several hundred points. Not affiliated with Chess.com.
           Engine:{" "}
           <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
             Stockfish.js

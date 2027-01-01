@@ -43,10 +43,17 @@ export type ReviewedMove = {
   comment: string;
 };
 
+export const PHASES = ["opening", "middlegame", "endgame"] as const;
+export type Phase = (typeof PHASES)[number];
+
 export type Review = {
   moves: ReviewedMove[];
   scores: Score[];
   accuracy: Record<Color, number | null>;
+  /** Estimated Elo each side played at, or null when there is too little to go on. */
+  performance: Record<Color, number | null>;
+  /** Average move accuracy by phase; null for a side that made no move in it. */
+  phases: Record<Phase, Record<Color, number | null>>;
   opening: string | null;
 };
 
@@ -355,6 +362,40 @@ function gameAccuracy(wins: number[], accuracies: number[], colors: Color[], col
   return (weighted + harmonic) / 2;
 }
 
+// ─── Performance ──────────────────────────────────────────────────────────────
+
+/** Fewer moves than this say nothing about strength. */
+const MIN_RATED_MOVES = 10;
+
+/**
+ * The Elo that this accuracy is typical of. Fitted to 112 player results from
+ * rated Chess.com rapid and blitz games (ratings 100–2700, depth 14): accuracy
+ * averaged 76.7 at an average rating of 1520, and the slope matches the spread
+ * of accuracies to the spread of ratings. Single games are noisy (correlation
+ * 0.54, typical error around 700 Elo), hence the coarse rounding.
+ */
+function performanceRating(accuracy: number): number {
+  return clamp(Math.round((1520 + (accuracy - 76.7) * 61) / 50) * 50, 100, 3000);
+}
+
+// ─── Phases ───────────────────────────────────────────────────────────────────
+
+/**
+ * The phase of each position, simplified from Lichess's divider: the middlegame
+ * starts once pieces come off or a back rank empties, the endgame at six pieces.
+ */
+function splitPhases(positions: string[]): Phase[] {
+  let phase: Phase = "opening";
+  return positions.map((fen) => {
+    const ranks = fen.split(" ")[0].split("/");
+    const pieces = ranks.join("").replace(/[^nbrq]/gi, "").length;
+    const sparse = ranks[0].replace(/[^nbrqk]/g, "").length < 4 || ranks[7].replace(/[^NBRQK]/g, "").length < 4;
+    if (pieces <= 6) phase = "endgame";
+    else if (phase === "opening" && (pieces <= 10 || sparse)) phase = "middlegame";
+    return phase;
+  });
+}
+
 // ─── Review ───────────────────────────────────────────────────────────────────
 
 /** `lines[i]` is the engine's view of `game.positions[i]` (empty if game over). */
@@ -407,13 +448,26 @@ export function reviewGame(game: Game, lines: EngineLine[][], book: OpeningBook)
   const wins = scores.map(winPercent);
   const accuracies = moves.map((m) => m.accuracy);
   const colors = game.moves.map((m) => m.color);
+  const phaseOf = splitPhases(game.positions);
+  const phaseAccuracy = (phase: Phase, color: Color) => {
+    const mine = accuracies.filter((_, i) => phaseOf[i] === phase && colors[i] === color);
+    return mine.length > 0 ? mean(mine) : null;
+  };
+  const accuracy = {
+    w: gameAccuracy(wins, accuracies, colors, "w"),
+    b: gameAccuracy(wins, accuracies, colors, "b"),
+  };
+  const performance = (color: Color) => {
+    const moveCount = colors.filter((c) => c === color).length;
+    return accuracy[color] === null || moveCount < MIN_RATED_MOVES ? null : performanceRating(accuracy[color]);
+  };
+  const byPhase = (phase: Phase) => ({ w: phaseAccuracy(phase, "w"), b: phaseAccuracy(phase, "b") });
   return {
     moves,
     scores,
     opening,
-    accuracy: {
-      w: gameAccuracy(wins, accuracies, colors, "w"),
-      b: gameAccuracy(wins, accuracies, colors, "b"),
-    },
+    accuracy,
+    performance: { w: performance("w"), b: performance("b") },
+    phases: { opening: byPhase("opening"), middlegame: byPhase("middlegame"), endgame: byPhase("endgame") },
   };
 }

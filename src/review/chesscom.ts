@@ -74,13 +74,16 @@ export async function fetchGames(
 }
 
 const countries = new Map<string, Promise<string | null>>();
+// Chess.com may refuse parallel requests, and a game list asks for many players.
+let lastLookup: Promise<unknown> = Promise.resolve();
 
 /** Two-letter country code of a player, or null. Flags are optional, so it never rejects. */
 export function fetchCountry(username: string): Promise<string | null> {
   const key = username.toLowerCase();
   let country = countries.get(key);
   if (!country) {
-    country = fetch(`${API}/${encodeURIComponent(key)}`)
+    country = lastLookup
+      .then(() => fetch(`${API}/${encodeURIComponent(key)}`))
       .then((res) => {
         if (!res.ok) throw new Error(String(res.status));
         return res.json();
@@ -91,6 +94,7 @@ export function fetchCountry(username: string): Promise<string | null> {
         return null;
       });
     countries.set(key, country);
+    lastLookup = country;
   }
   return country;
 }

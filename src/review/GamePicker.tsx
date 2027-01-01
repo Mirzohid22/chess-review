@@ -336,7 +336,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
           {player === "" && recent.length > 0 && (
             <>
-              <h2 className="pb-2 pt-6 text-lg font-extrabold">Recent profiles</h2>
+              <h2 className="pb-2 pt-6 text-lg font-extrabold">Profiles</h2>
               <ul className="flex flex-col gap-2">
                 {recent.map((p) => (
                   <li key={p.username} className="flex items-center gap-1">

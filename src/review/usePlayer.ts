@@ -3,7 +3,11 @@ import { fetchProfile, fetchStats, type Profile, type Stats } from "./chesscom";
 
 const USERNAME_KEY = "chess-review:username";
 const PLAYERS_KEY = "chess-review:players";
+const SEEDED_KEY = "chess-review:seeded";
 const MAX_PLAYERS = 5;
+
+/** Offered to every visitor until they remove them or use others. */
+const DEFAULT_PLAYERS = ["Javokhir_Sindarov05", "ChessWarrior7197", "Hikaru", "device_22"];
 
 export type PlayerCard = { username: string; profile: Profile | null; stats: Stats | null };
 
@@ -36,10 +40,23 @@ export function usePlayer() {
 
   useEffect(() => {
     // Storage is only readable after hydration, so this cannot be initial state.
+    const saved = localStorage.getItem(USERNAME_KEY) ?? "";
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPlayer(localStorage.getItem(USERNAME_KEY) ?? "");
-    setRecent(readPlayers());
-  }, []);
+    setPlayer(saved);
+    if (localStorage.getItem(SEEDED_KEY)) {
+      setRecent(readPlayers());
+      return;
+    }
+    // Once per browser, so that a default someone removes stays removed.
+    localStorage.setItem(SEEDED_KEY, "1");
+    change((players) => {
+      const names = saved ? [saved, ...DEFAULT_PLAYERS.filter((name) => !same(name, saved))] : DEFAULT_PLAYERS;
+      const first = names.map(
+        (username) => players.find((p) => same(p.username, username)) ?? { username, profile: null, stats: null }
+      );
+      return [...first, ...players.filter((p) => !names.some((name) => same(name, p.username)))];
+    });
+  }, [change]);
 
   useEffect(() => {
     if (!player) return;
@@ -57,6 +74,25 @@ export function usePlayer() {
       current = false;
     };
   }, [player, change]);
+
+  // Fill in the others that have never been looked up, after the one in use.
+  const ready = player !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const inUse = localStorage.getItem(USERNAME_KEY) ?? "";
+    for (const { username, profile, stats } of readPlayers()) {
+      if ((profile && stats) || same(username, inUse)) continue;
+      Promise.all([fetchProfile(username), fetchStats(username)]).then(([newProfile, newStats]) =>
+        change((players) =>
+          players.map((p) =>
+            same(p.username, username)
+              ? { ...p, profile: newProfile ?? p.profile, stats: newStats ?? p.stats }
+              : p
+          )
+        )
+      );
+    }
+  }, [ready, change]);
 
   const choose = useCallback(
     (username: string) => {

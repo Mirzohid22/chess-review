@@ -1,0 +1,419 @@
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from "chess.js";
+import type { EngineLine, Score } from "./engine";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export type MoveClass =
+  | "brilliant"
+  | "great"
+  | "best"
+  | "excellent"
+  | "good"
+  | "book"
+  | "forced"
+  | "inaccuracy"
+  | "mistake"
+  | "miss"
+  | "blunder";
+
+export type Player = { name: string; rating: string | null };
+
+export type Game = {
+  white: Player;
+  black: Player;
+  result: string;
+  date: string | null;
+  link: string | null;
+  moves: Move[];
+  /** positions[i] is the board before moves[i]; the last one is the final board. */
+  positions: string[];
+  /** Set where the game has ended by rule, so the engine has nothing to say. */
+  overs: (Score | null)[];
+};
+
+/** Position key → "ECO Name", or "" for an unnamed step on the way to one. */
+export type OpeningBook = Record<string, string>;
+
+export type ReviewedMove = {
+  classification: MoveClass;
+  accuracy: number;
+  /** Win chance given away, in percentage points (0–100). */
+  loss: number;
+  bestSan: string | null;
+  comment: string;
+};
+
+export type Review = {
+  moves: ReviewedMove[];
+  scores: Score[];
+  accuracy: Record<Color, number | null>;
+  opening: string | null;
+};
+
+// ─── Reading a game ───────────────────────────────────────────────────────────
+
+const known = (value: string | null | undefined) =>
+  value && !/^[?.\-*]+$/.test(value) ? value : null;
+
+/** Throws an Error with a readable message when the PGN is unusable. */
+export function parseGame(pgn: string): Game {
+  const chess = new Chess();
+  try {
+    chess.loadPgn(pgn.trim());
+  } catch {
+    throw new Error("That PGN could not be read. Check that it is one complete, standard chess game.");
+  }
+  const moves = chess.history({ verbose: true });
+  if (moves.length === 0) throw new Error("That game has no moves to review.");
+
+  const headers = chess.getHeaders();
+  const positions = [moves[0].before, ...moves.map((m) => m.after)];
+  const overs = positions.map((fen): Score | null => {
+    const position = new Chess(fen);
+    if (position.isCheckmate()) {
+      return { kind: "over", winner: position.turn() === "w" ? "b" : "w" };
+    }
+    return position.isStalemate() || position.isInsufficientMaterial()
+      ? { kind: "over", winner: null }
+      : null;
+  });
+  // Repetition needs the history, which a lone FEN does not carry.
+  if (chess.isThreefoldRepetition()) overs[overs.length - 1] = { kind: "over", winner: null };
+
+  return {
+    white: { name: known(headers.White) ?? "White", rating: known(headers.WhiteElo) },
+    black: { name: known(headers.Black) ?? "Black", rating: known(headers.BlackElo) },
+    result: headers.Result ?? "*",
+    date: known(headers.Date),
+    link: headers.Link?.startsWith("https://www.chess.com/") ? headers.Link : null,
+    moves,
+    positions,
+    overs,
+  };
+}
+
+// ─── Scores ───────────────────────────────────────────────────────────────────
+
+const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/**
+ * White's winning chances, 0–100. The curve is Lichess's fit to real games:
+ * https://lichess.org/page/accuracy
+ */
+export function winPercent(score: Score): number {
+  if (score.kind === "over") return score.winner === null ? 50 : score.winner === "w" ? 100 : 0;
+  if (score.kind === "mate") return score.value > 0 ? 100 : 0;
+  return 100 / (1 + Math.exp(-0.00368208 * score.value));
+}
+
+const winFor = (color: Color, score: Score) =>
+  color === "w" ? winPercent(score) : 100 - winPercent(score);
+
+export function formatScore(score: Score): string {
+  if (score.kind === "over") {
+    return score.winner === null ? "½–½" : score.winner === "w" ? "1–0" : "0–1";
+  }
+  if (score.kind === "mate") return `${score.value < 0 ? "-" : ""}M${Math.abs(score.value)}`;
+  const pawns = (score.value / 100).toFixed(2);
+  return score.value > 0 ? `+${pawns}` : pawns;
+}
+
+/** Moves until the given side mates, or null if it has no forced mate. */
+function mateIn(color: Color, score: Score): number | null {
+  if (score.kind !== "mate") return null;
+  const n = color === "w" ? score.value : -score.value;
+  return n > 0 ? n : null;
+}
+
+// ─── Material ─────────────────────────────────────────────────────────────────
+
+const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+const NAME: Record<PieceSymbol, string> = {
+  p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king",
+};
+
+/** Material the side to move wins by starting a capture sequence on `square`. */
+export function exchangeGain(fen: string, square: Square): number {
+  const captures = new Chess(fen)
+    .moves({ verbose: true })
+    .filter((m) => m.to === square && m.captured)
+    .sort((a, b) => VALUE[a.piece] - VALUE[b.piece]);
+  if (captures.length === 0) return 0;
+  return Math.max(0, VALUE[captures[0].captured!] - exchangeGain(captures[0].after, square));
+}
+
+/** What `move` wins once any recapture on its square is accounted for. */
+const netCapture = (move: Move) =>
+  move.captured ? VALUE[move.captured] - exchangeGain(move.after, move.to) : 0;
+
+/** The most costly piece (not pawn) that `move` leaves for the opponent to take. */
+function pieceLeftEnPrise(move: Move) {
+  let worst: { square: Square; piece: PieceSymbol; gain: number } | null = null;
+  for (const row of new Chess(move.after).board()) {
+    for (const cell of row) {
+      if (!cell || cell.color !== move.color || cell.type === "p" || cell.type === "k") continue;
+      const gain = exchangeGain(move.after, cell.square);
+      if (gain > (worst?.gain ?? 0)) worst = { square: cell.square, piece: cell.type, gain };
+    }
+  }
+  return worst;
+}
+
+// ─── Notation ─────────────────────────────────────────────────────────────────
+
+const parseUci = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+function playUci(fen: string, uci: string | undefined): Move | null {
+  if (!uci) return null;
+  try {
+    return new Chess(fen).move(parseUci(uci));
+  } catch {
+    return null;
+  }
+}
+
+/** Renders a UCI line as numbered SAN, e.g. "12… Nf6 13. Bg5". */
+export function lineToSan(fen: string, pv: string[], limit = 8): string {
+  const chess = new Chess(fen);
+  const out: string[] = [];
+  for (const uci of pv.slice(0, limit)) {
+    const prefix =
+      chess.turn() === "w" ? `${chess.moveNumber()}. ` : out.length === 0 ? `${chess.moveNumber()}… ` : "";
+    try {
+      out.push(prefix + chess.move(parseUci(uci)).san);
+    } catch {
+      break;
+    }
+  }
+  return out.join(" ");
+}
+
+export const positionKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
+
+// ─── Classification ───────────────────────────────────────────────────────────
+
+// Win-chance loss limits, in percentage points. These follow the expected-points
+// bands Chess.com publishes for its own move classifications.
+const EXCELLENT = 2;
+const GOOD = 5;
+const INACCURACY = 10;
+const MISTAKE = 20;
+
+/** An "only move": the runner-up must be at least this much worse. */
+const ONLY_MOVE_GAP = 15;
+/** Giving up the exchange (rook for minor piece) is the smallest sacrifice. */
+const SACRIFICE = 2;
+
+type Context = {
+  move: Move;
+  before: EngineLine[];
+  after: Score;
+  loss: number;
+  isBest: boolean;
+  legalMoves: number;
+  inBook: boolean;
+  opponentLoss: number;
+};
+
+function classify(c: Context): MoveClass {
+  if (c.inBook) return "book";
+  if (c.legalMoves === 1) return "forced";
+  if (c.after.kind === "over" && c.after.winner) return "best";
+
+  const { color } = c.move;
+  const winAfter = winFor(color, c.after);
+  const runnerUp = c.before[1] ? winFor(color, c.before[1].score) : null;
+
+  if (c.isBest || c.loss < EXCELLENT) {
+    // A sacrifice only impresses if it works and the game wasn't already won.
+    if (winAfter >= 50 && runnerUp !== null && runnerUp < 97) {
+      const given = pieceLeftEnPrise(c.move);
+      const taken = c.move.captured ? VALUE[c.move.captured] : 0;
+      if (given && given.gain - taken >= SACRIFICE) return "brilliant";
+    }
+    // Taking free material or recapturing is an only move too, but an obvious one.
+    if (
+      c.isBest &&
+      runnerUp !== null &&
+      winFor(color, c.before[0].score) - runnerUp >= ONLY_MOVE_GAP &&
+      netCapture(c.move) <= 0
+    ) {
+      return "great";
+    }
+    return c.isBest ? "best" : "excellent";
+  }
+
+  // Letting the opponent off the hook is a miss rather than a self-made problem.
+  if (c.loss >= INACCURACY && c.opponentLoss >= INACCURACY && winAfter >= 45) return "miss";
+  const mate = mateIn(color, c.before[0].score);
+  if (mate !== null && mate <= 3 && mateIn(color, c.after) === null && winAfter >= 45) return "miss";
+
+  if (c.loss < GOOD) return "good";
+  if (c.loss < INACCURACY) return "inaccuracy";
+  return c.loss < MISTAKE ? "mistake" : "blunder";
+}
+
+// ─── Comments ─────────────────────────────────────────────────────────────────
+
+function standing(color: Color, score: Score): string {
+  const win = winFor(color, score);
+  if (win >= 90) return "winning";
+  if (win >= 65) return "better";
+  if (win > 35) return "roughly equal";
+  return win > 10 ? "worse" : "losing";
+}
+
+function explainError(c: Context, reply: EngineLine | undefined, best: Move | null): string {
+  const { move } = c;
+  const side = move.color === "w" ? "White" : "Black";
+  const before = c.before[0].score;
+
+  if (c.after.kind === "over") return "This ends the game in a draw.";
+  const ownMate = mateIn(move.color, before);
+  if (ownMate !== null && mateIn(move.color, c.after) === null) {
+    return `This misses a forced mate in ${ownMate}.`;
+  }
+  const theirMate = mateIn(move.color === "w" ? "b" : "w", c.after);
+  if (theirMate !== null) return `This allows a forced mate in ${theirMate}.`;
+
+  // Only blame a loose piece if taking it really is the engine's reply.
+  const loose = pieceLeftEnPrise(move);
+  const taken = move.captured ? VALUE[move.captured] : 0;
+  if (loose && loose.gain - taken >= SACRIFICE && reply?.pv[0]?.slice(2, 4) === loose.square) {
+    return `This leaves the ${NAME[loose.piece]} on ${loose.square} to be taken.`;
+  }
+  if (best?.captured && netCapture(best) >= SACRIFICE) {
+    return `This passes up winning the ${NAME[best.captured]} on ${best.to}.`;
+  }
+
+  const from = standing(move.color, before);
+  const to = standing(move.color, c.after);
+  if (from !== to) return `${side} goes from ${from} to ${to}.`;
+  return to === "worse" || to === "losing"
+    ? `${side} was already ${to}, and this makes it harder.`
+    : `${side} is still ${to}, but gives up some ground.`;
+}
+
+function comment(
+  kind: MoveClass,
+  c: Context,
+  reply: EngineLine | undefined,
+  best: Move | null,
+  opening: string | null
+): string {
+  const mate = mateIn(c.move.color, c.after);
+  switch (kind) {
+    case "book":
+      return opening ? `Opening theory: ${opening}.` : "A known opening move.";
+    case "forced":
+      return "The only legal move.";
+    case "brilliant":
+      return "A sacrifice that works. The material matters less than what it gets.";
+    case "great":
+      return "The only strong move here. Every alternative was clearly worse.";
+    case "best":
+      if (c.after.kind === "over" && c.after.winner) return "Checkmate.";
+      return mate !== null ? `The engine's top choice, with mate in ${mate}.` : "The engine's top choice.";
+    case "excellent":
+      return "Practically as strong as the top choice.";
+    case "good":
+      return "A reasonable move, though there was something a little better.";
+    default:
+      return explainError(c, reply, best);
+  }
+}
+
+// ─── Accuracy ─────────────────────────────────────────────────────────────────
+
+/** Lichess's move accuracy curve, including its one-point benefit of the doubt. */
+const moveAccuracy = (loss: number) =>
+  clamp(103.1668 * Math.exp(-0.04354 * loss) - 3.1669 + 1, 0, 100);
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+function deviation(xs: number[]): number {
+  const m = mean(xs);
+  return Math.sqrt(mean(xs.map((x) => (x - m) ** 2)));
+}
+
+/**
+ * Lichess's game accuracy: the average of a mean weighted towards tense moments
+ * and a harmonic mean, so that a few bad moves are not drowned out.
+ */
+function gameAccuracy(wins: number[], accuracies: number[], colors: Color[], color: Color): number | null {
+  const size = clamp(Math.floor(accuracies.length / 10), 2, 8);
+  const mine = accuracies
+    .map((accuracy, i) => {
+      const start = clamp(i + 2 - size, 0, Math.max(0, wins.length - size));
+      return { accuracy, color: colors[i], weight: clamp(deviation(wins.slice(start, start + size)), 0.5, 12) };
+    })
+    .filter((m) => m.color === color);
+  if (mine.length === 0) return null;
+  const weighted =
+    mine.reduce((sum, m) => sum + m.accuracy * m.weight, 0) / mine.reduce((sum, m) => sum + m.weight, 0);
+  const harmonic = mine.length / mine.reduce((sum, m) => sum + 1 / Math.max(m.accuracy, 1), 0);
+  return (weighted + harmonic) / 2;
+}
+
+// ─── Review ───────────────────────────────────────────────────────────────────
+
+/** `lines[i]` is the engine's view of `game.positions[i]` (empty if game over). */
+export function reviewGame(game: Game, lines: EngineLine[][], book: OpeningBook): Review {
+  const scores = game.positions.map((_, i): Score => {
+    const score = game.overs[i] ?? lines[i]?.[0]?.score;
+    if (!score) throw new Error("The engine returned no evaluation for one of the positions.");
+    return score;
+  });
+
+  let inBook = true;
+  let opening: string | null = null;
+  let opponentLoss = 0;
+
+  const moves = game.moves.map((move, i): ReviewedMove => {
+    const before = lines[i];
+    const after = scores[i + 1];
+    const isBest = before[0].pv[0] === move.lan;
+    const mates = after.kind === "over" && after.winner === move.color;
+    const loss =
+      isBest || mates ? 0 : Math.max(0, winFor(move.color, scores[i]) - winFor(move.color, after));
+
+    const entry = book[positionKey(move.after)];
+    inBook = inBook && entry !== undefined;
+    if (inBook && entry) opening = entry;
+
+    const context: Context = {
+      move,
+      before,
+      after,
+      loss,
+      isBest: isBest || mates,
+      legalMoves: new Chess(move.before).moves().length,
+      inBook,
+      opponentLoss,
+    };
+    const classification = classify(context);
+    const best = playUci(move.before, before[0].pv[0]);
+    opponentLoss = loss;
+
+    return {
+      classification,
+      loss,
+      accuracy: moveAccuracy(loss),
+      bestSan: context.isBest ? null : best?.san ?? null,
+      comment: comment(classification, context, lines[i + 1]?.[0], best, opening),
+    };
+  });
+
+  const wins = scores.map(winPercent);
+  const accuracies = moves.map((m) => m.accuracy);
+  const colors = game.moves.map((m) => m.color);
+  return {
+    moves,
+    scores,
+    opening,
+    accuracy: {
+      w: gameAccuracy(wins, accuracies, colors, "w"),
+      b: gameAccuracy(wins, accuracies, colors, "b"),
+    },
+  };
+}

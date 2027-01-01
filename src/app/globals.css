@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Chess review: slide the moved piece in from its starting square. */
+@keyframes chess-slide {
+  from {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chess-slide {
+    animation: chess-slide 0.18s ease-out;
+  }
+}

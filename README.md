@@ -1,0 +1,30 @@
+# Chess Game Review
+
+Load a Chess.com game or paste a PGN and get every move graded by Stockfish.
+Everything runs in the visitor's browser: there is no backend and no API key.
+
+## Develop
+
+```bash
+npm install
+npm run dev
+```
+
+## Deploy
+
+`npm run build` writes a static site to `out/`. On Vercel, import the repository
+and keep the default settings. Any other static host can serve `out/` from the
+root of a domain.
+
+## Where things are
+
+- `src/review/analysis.ts`: move grades, accuracy and comments
+- `src/review/engine.ts`: the pool of Stockfish workers
+- `src/review/chesscom.ts`: Chess.com's public API
+- `scripts/build-openings.mjs`: regenerates the opening book
+
+## Third-party assets
+
+Stockfish.js is GPL-3.0; keep its licence and the on-page credit when deploying.
+Sources for the engine, pieces and openings are in `public/chess/README.md`.
+Flags are from [flag-icons](https://github.com/lipis/flag-icons) (MIT).

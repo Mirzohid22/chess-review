@@ -88,6 +88,7 @@ export default function ChessReview() {
           recent={recent}
           onPlayer={choose}
           onForget={forget}
+          onAdd={leave}
           onProfile={() => show("profile")}
           onPick={open}
           depth={depth}

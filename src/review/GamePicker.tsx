@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
-import { BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
+import { AddIcon, BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
 import type { PlayerCard } from "./usePlayer";
 
@@ -148,6 +148,49 @@ function ProfileCard({ player, card, action, arrow = false, onOpen }: {
   );
 }
 
+/** Switches between the players used lately. */
+function PlayerRow({ players, selected, onSelect, onAdd }: {
+  players: PlayerCard[];
+  selected: string;
+  onSelect: (username: string) => void;
+  onAdd: () => void;
+}) {
+  // By name, so that faces stay put when another one is chosen.
+  const sorted = [...players].sort((a, b) => a.username.localeCompare(b.username));
+  return (
+    <div role="group" aria-label="Profiles" className="-mx-2 mb-3 flex gap-0.5">
+      {sorted.map((p) => {
+        const current = p.username.toLowerCase() === selected.toLowerCase();
+        return (
+          <button
+            key={p.username}
+            onClick={() => !current && onSelect(p.username)}
+            aria-pressed={current}
+            className="flex min-w-0 max-w-[4.5rem] flex-1 flex-col items-center gap-1.5 rounded-xl p-1 transition active:scale-95"
+          >
+            <Avatar
+              src={p.profile?.avatar}
+              className={`h-11 w-11 rounded-full ${current ? "ring-2 ring-accent-soft ring-offset-2 ring-offset-canvas" : "opacity-60"}`}
+            />
+            <span className={`w-full truncate text-center text-xs font-bold ${current ? "text-white" : "text-muted"}`}>
+              {p.profile?.username ?? p.username}
+            </span>
+          </button>
+        );
+      })}
+      <button
+        onClick={onAdd}
+        className="flex min-w-0 max-w-[4.5rem] flex-1 flex-col items-center gap-1.5 rounded-xl p-1 text-xs font-bold text-muted transition hover:text-white active:scale-95"
+      >
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface">
+          <AddIcon className="h-5 w-5" />
+        </span>
+        Add
+      </button>
+    </div>
+  );
+}
+
 type Props = {
   /** The remembered username: null while unknown, "" if there is none. */
   player: string | null;
@@ -156,6 +199,8 @@ type Props = {
   recent: PlayerCard[];
   onPlayer: (username: string) => void;
   onForget: (username: string) => void;
+  /** Leaves the current player to enter another username. */
+  onAdd: () => void;
   onProfile: () => void;
   /** Opens a PGN; returns a message if it cannot be read. */
   onPick: (pgn: string, side: "w" | "b", id: string | null) => string | null;
@@ -165,7 +210,7 @@ type Props = {
   accuracies: Record<string, number>;
 };
 
-export default function GamePicker({ player, card, recent, onPlayer, onForget, onProfile, onPick, depth, onDepth, accuracies }: Props) {
+export default function GamePicker({ player, card, recent, onPlayer, onForget, onAdd, onProfile, onPick, depth, onDepth, accuracies }: Props) {
   const [tab, setTab] = useState<"chesscom" | "pgn">("chesscom");
   const [input, setInput] = useState("");
   const [games, setGames] = useState<GameSummary[]>([]);
@@ -213,6 +258,12 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
     [run]
   );
 
+  const select = (username: string) => {
+    loaded.current = ""; // always fetch: the list may be stale
+    setInput("");
+    onPlayer(username);
+  };
+
   const loadOlder = () =>
     run(async (signal) => {
       const older = await fetchGames(months[0], loaded.current, signal);
@@ -247,7 +298,12 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
 
       {tab === "chesscom" ? (
         <section className="mt-4">
-          {player && <ProfileCard player={player} card={card} action="View profile" arrow onOpen={onProfile} />}
+          {player && (
+            <>
+              <PlayerRow players={recent} selected={player} onSelect={select} onAdd={onAdd} />
+              <ProfileCard player={player} card={card} action="View profile" arrow onOpen={onProfile} />
+            </>
+          )}
           {player === "" && (
             <form
               className="flex gap-2"
@@ -288,11 +344,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
                       player={p.username}
                       card={p}
                       action="Use this profile"
-                      onOpen={() => {
-                        loaded.current = ""; // always fetch: the list may be stale
-                        setInput("");
-                        onPlayer(p.username);
-                      }}
+                      onOpen={() => select(p.username)}
                     />
                     <button onClick={() => onForget(p.username)} aria-label={`Remove ${p.username}`} className="icon-btn">
                       <CloseIcon className="h-5 w-5" />
@@ -310,7 +362,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           {player && games.length > 0 && (
             <>
               <div className="flex items-center gap-2.5 pb-1 pt-6">
-                <h2 className="text-lg font-extrabold">Your games</h2>
+                <h2 className="text-lg font-extrabold">Game history</h2>
                 <span className="ml-auto text-sm font-bold text-muted">Accuracy</span>
               </div>
               <ul className="divide-y divide-line">

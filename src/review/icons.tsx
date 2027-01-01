@@ -21,6 +21,7 @@ type Props = { className?: string };
 
 export const BackIcon = (p: Props) => <Icon {...p}><path d="M19 12H5M11 6l-6 6 6 6" /></Icon>;
 export const CloseIcon = (p: Props) => <Icon {...p}><path d="M6 6l12 12M18 6L6 18" /></Icon>;
+export const AddIcon = (p: Props) => <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>;
 export const LeftIcon = (p: Props) => <Icon {...p}><path d="M15 5l-7 7 7 7" /></Icon>;
 export const RightIcon = (p: Props) => <Icon {...p}><path d="M9 5l7 7-7 7" /></Icon>;
 export const DownIcon = (p: Props) => <Icon {...p}><path d="M5 9l7 7 7-7" /></Icon>;

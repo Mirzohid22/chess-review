@@ -83,6 +83,7 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
         <Avatar src={profile?.avatar} className="h-11 w-11 rounded-lg" />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
+            <TitleBadge title={profile?.title} />
             <span className="truncate font-bold">{game.opponent}</span>
             <Flag code={profile?.country} />
           </span>
@@ -176,10 +177,15 @@ function PlayerRow({ players, selected, onSelect, onAdd }: {
             aria-pressed={current}
             className="flex min-w-0 max-w-[4.5rem] flex-1 flex-col items-center gap-1.5 rounded-xl p-1 transition active:scale-95"
           >
-            <Avatar
-              src={p.profile?.avatar}
-              className={`h-11 w-11 rounded-full ${current ? "ring-2 ring-accent-soft ring-offset-2 ring-offset-canvas" : "opacity-60"}`}
-            />
+            <span className="relative">
+              <Avatar
+                src={p.profile?.avatar}
+                className={`block h-11 w-11 rounded-full ${current ? "ring-2 ring-accent-soft ring-offset-2 ring-offset-canvas" : "opacity-60"}`}
+              />
+              <span className="absolute -bottom-0.5 -right-1.5">
+                <Flag code={p.profile?.country} />
+              </span>
+            </span>
             <span className={`w-full truncate text-center text-xs font-bold ${current ? "text-white" : "text-muted"}`}>
               {p.profile?.username ?? p.username}
             </span>

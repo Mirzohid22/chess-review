@@ -5,6 +5,8 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useState } from "react";
+import type { Color } from "chess.js";
+import type { Game } from "./analysis";
 import { fetchProfile, type Profile } from "./chesscom";
 
 // Chess.com's own codes for places outside ISO 3166.
@@ -29,19 +31,19 @@ function countryName(code: string): string {
   }
 }
 
-/** Looks a player up on Chess.com; pass null to hold off. */
-export function useProfile(username: string | null): Profile | null {
+/** Looks a player up on Chess.com; pass null to hold off. Urgent lookups skip the queue. */
+export function useProfile(username: string | null, urgent = false): Profile | null {
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => {
     if (!username) return;
     let current = true;
-    fetchProfile(username).then((found) => {
+    fetchProfile(username, urgent).then((found) => {
       if (current) setProfile(found);
     });
     return () => {
       current = false;
     };
-  }, [username]);
+  }, [username, urgent]);
   return profile;
 }
 
@@ -74,5 +76,24 @@ export function Avatar({ src, className }: { src: string | null | undefined; cla
     <img src={src} alt="" onError={() => setBroken(true)} className={`shrink-0 object-cover ${className}`} />
   ) : (
     <span className={`shrink-0 bg-slate-300 bg-[url(/chess/pieces/wP.svg)] bg-cover ${className}`} />
+  );
+}
+
+/** One side of a game: picture, title, name, rating and flag. */
+export function PlayerTag({ game, color, className = "" }: { game: Game; color: Color; className?: string }) {
+  const { name, rating } = color === "w" ? game.white : game.black;
+  // Names in a pasted game from elsewhere could belong to anyone on Chess.com.
+  const profile = useProfile(game.link ? name : null, true);
+  return (
+    <div className={`min-w-0 items-center gap-2 ${className}`}>
+      <Avatar
+        src={profile?.avatar}
+        className={`h-8 w-8 rounded-md border-2 ${color === "w" ? "border-white" : "border-[#5b6672]"}`}
+      />
+      <TitleBadge title={profile?.title} />
+      <span className="truncate font-bold">{name}</span>
+      {rating && <span className="font-semibold text-muted">({rating})</span>}
+      <Flag code={profile?.country} />
+    </div>
   );
 }

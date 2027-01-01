@@ -73,17 +73,46 @@ export async function fetchGames(
     .reverse();
 }
 
-// Chess.com may refuse parallel requests, and a game list asks for many players.
-let lastLookup: Promise<unknown> = Promise.resolve();
+// Chess.com may refuse parallel requests, and a game list asks for many players,
+// so lookups wait in line. Urgent ones, for the game on screen, go to the front.
+type Lookup = { path: string; resolve: (data: unknown) => void };
+const waiting: Lookup[] = [];
+let busy = false;
+
+/** Reads JSON, trying once more if Chess.com is busy or the connection drops. */
+async function read(path: string): Promise<unknown> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      const res = await fetch(`${API}/${path}`);
+      if (res.ok) return await res.json();
+      if (res.status !== 429 && res.status < 500) return null;
+    } catch {
+      // Worth another try.
+    }
+  }
+  return null;
+}
+
+async function work() {
+  if (busy) return;
+  busy = true;
+  for (let next = waiting.shift(); next; next = waiting.shift()) next.resolve(await read(next.path));
+  busy = false;
+}
 
 /** Waits its turn, then reads JSON. Resolves to null on any failure. */
-function lookUp<T>(path: string): Promise<T | null> {
-  const result = lastLookup
-    .then(() => fetch(`${API}/${path}`))
-    .then((res) => (res.ok ? (res.json() as Promise<T>) : null))
-    .catch(() => null);
-  lastLookup = result;
-  return result;
+function lookUp<T>(path: string, urgent = false): Promise<T | null> {
+  return new Promise((resolve) => {
+    waiting[urgent ? "unshift" : "push"]({ path, resolve: (data) => resolve(data as T | null) });
+    void work();
+  });
+}
+
+/** Moves a lookup that is still waiting to the front. */
+function hurry(path: string) {
+  const index = waiting.findIndex((lookup) => lookup.path === path);
+  if (index > 0) waiting.unshift(...waiting.splice(index, 1));
 }
 
 export type Profile = {
@@ -113,11 +142,13 @@ type ApiProfile = {
 const profiles = new Map<string, Promise<Profile | null>>();
 
 /** A player's public details, or null if they can't be had right now. */
-export function fetchProfile(username: string): Promise<Profile | null> {
+export function fetchProfile(username: string, urgent = false): Promise<Profile | null> {
   const key = username.toLowerCase();
+  const path = encodeURIComponent(key);
   let profile = profiles.get(key);
+  if (profile && urgent) hurry(path);
   if (!profile) {
-    profile = lookUp<ApiProfile>(encodeURIComponent(key)).then((data) => {
+    profile = lookUp<ApiProfile>(path, urgent).then((data) => {
       if (!data) {
         profiles.delete(key); // let a later view try again
         return null;

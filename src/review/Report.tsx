@@ -8,7 +8,7 @@ import BoardFrame from "./BoardFrame";
 import EvalGraph from "./EvalGraph";
 import { CloseIcon, DownIcon } from "./icons";
 import MoveBadge, { CLASS_ORDER, CLASS_STYLE } from "./MoveBadge";
-import { Avatar, Flag, useProfile } from "./Player";
+import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
 import ScreenHeader from "./ScreenHeader";
 
 const HEADLINE: MoveClass[] = ["brilliant", "great", "best", "mistake", "miss", "blunder"];
@@ -38,8 +38,8 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
   const [showAll, setShowAll] = useState(false);
   const colors: [Color, Color] = side === "w" ? ["w", "b"] : ["b", "w"];
   const players = { w: game.white, b: game.black };
-  const white = useProfile(game.link ? game.white.name : null);
-  const black = useProfile(game.link ? game.black.name : null);
+  const white = useProfile(game.link ? game.white.name : null, true);
+  const black = useProfile(game.link ? game.black.name : null, true);
   const profiles = { w: white, b: black };
 
   const count = (kind: MoveClass, color: Color) =>
@@ -109,6 +109,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
                       className={`h-20 w-20 rounded-xl border-[3px] ${color === "w" ? "border-white" : "border-raised"}`}
                     />
                     <span className="flex h-5 items-center gap-1.5 text-sm text-muted">
+                      <TitleBadge title={profiles[color]?.title} />
                       {players[color].rating}
                       <Flag code={profiles[color]?.country} />
                     </span>

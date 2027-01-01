@@ -3,27 +3,28 @@ import type { Color } from "chess.js";
 import type { Game } from "./analysis";
 import type { Score } from "./engine";
 import EvalBar from "./EvalBar";
+import { PlayerTag } from "./Player";
 
 type Props = {
   game: Game;
   flipped: boolean;
   score: Score | null;
+  /** Phones show the names always, or only where the screen is tall enough. */
+  namesOnPhones?: "always" | "tall";
   className?: string;
   children: ReactNode;
 };
 
-/** The board. On desktop it gains the players' names and an upright evaluation bar. */
-export default function BoardFrame({ game, flipped, score, className = "", children }: Props) {
-  const player = (color: Color) => {
-    const { name, rating } = color === "w" ? game.white : game.black;
-    return (
-      <p className="hidden h-10 items-center gap-2 pl-9 font-bold lg:flex">
-        <span className={`h-3.5 w-3.5 rounded-sm border border-muted ${color === "w" ? "bg-white" : "bg-black"}`} />
-        {name}
-        {rating && <span className="font-semibold text-muted">({rating})</span>}
-      </p>
-    );
-  };
+/** The board between its two players. On desktop it gains an upright evaluation bar. */
+export default function BoardFrame({ game, flipped, score, namesOnPhones = "tall", className = "", children }: Props) {
+  const player = (color: Color) => (
+    <PlayerTag
+      key={color}
+      game={game}
+      color={color}
+      className={`h-10 px-3 lg:flex lg:pl-9 lg:pr-0 ${namesOnPhones === "always" ? "flex" : "hidden tall:flex"}`}
+    />
+  );
   return (
     <div className={className}>
       {player(flipped ? "w" : "b")}

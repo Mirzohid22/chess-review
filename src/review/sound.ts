@@ -1,11 +1,11 @@
-import type { Move } from "chess.js";
+import type { Color, Move } from "chess.js";
 
 // The pieces are recordings (see public/sounds); the chimes are synthesised.
 
-export type Sound = "move" | "capture" | "castle" | "check" | "end" | "correct" | "wrong";
-
-const FILES = ["move", "capture", "castle", "check"] as const;
+/** "move" is the reviewed player's, "reply" the opponent's. */
+const FILES = ["move", "reply", "capture", "castle", "check", "promote", "illegal", "start"] as const;
 type Recording = (typeof FILES)[number];
+export type Sound = Recording | "end" | "correct" | "wrong";
 export type Recordings = Record<Recording, AudioBuffer>;
 
 export async function loadRecordings(ctx: BaseAudioContext): Promise<Recordings> {
@@ -104,11 +104,13 @@ export async function play(sound: Sound) {
   }
 }
 
-export function soundFor(move: Move): Sound {
+export function soundFor(move: Move, side: Color): Sound {
   if (move.san.endsWith("#")) return "end";
   if (move.san.endsWith("+")) return "check";
   if (move.san.startsWith("O-O")) return "castle";
-  return move.captured ? "capture" : "move";
+  if (move.promotion) return "promote";
+  if (move.captured) return "capture";
+  return move.color === side ? "move" : "reply";
 }
 
 const MUTED_KEY = "chess-review:muted";

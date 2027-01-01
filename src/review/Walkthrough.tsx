@@ -91,16 +91,17 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
     const before = heard.current;
     heard.current = view;
     if (muted || before === view) return;
-    if (view.tried) {
-      if (view.tried !== before?.tried) play(view.tried.correct ? "correct" : "wrong");
+    if (!before) play("start");
+    else if (view.tried) {
+      if (view.tried !== before.tried) play(view.tried.correct ? "correct" : "wrong");
     } else if (view.mode === "best") {
-      if (bestMove) play(soundFor(bestMove));
-    } else if (view.mode === "game" && view.ply !== before?.ply) {
+      if (bestMove) play(soundFor(bestMove, side));
+    } else if (view.mode === "game" && view.ply !== before.ply) {
       // Stepping back is just a piece being put back, whatever the move was.
       if (view.forward && view.ply === last) play("end");
-      else play(view.forward ? soundFor(game.moves[view.ply - 1]) : "move");
+      else play(view.forward ? soundFor(game.moves[view.ply - 1], side) : "move");
     }
-  }, [view, muted, bestMove, game, last]);
+  }, [view, muted, bestMove, game, last, side]);
 
   const toggleSound = () => {
     saveMuted(!muted);
@@ -122,6 +123,7 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
     if (!choice) {
       const piece = new Chess(move.before).get(square);
       const own = piece?.color === move.color && square !== view.selected;
+      if (view.selected && !own && square !== view.selected && !muted) play("illegal");
       setView((v) => ({ ...v, selected: own ? square : null, tried: null }));
       return;
     }

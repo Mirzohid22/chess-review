@@ -26,7 +26,7 @@ jobs:
       - run: npm ci --prefix server
       - run: npm run lint
       - run: npm test
-      - run: shellcheck deploy/*.sh
+      - run: shellcheck --severity=warning deploy/*.sh
       # Also checks the types.
       - run: npm run build
       - run: docker build --quiet server

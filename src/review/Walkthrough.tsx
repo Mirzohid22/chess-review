@@ -7,9 +7,10 @@ import Board from "./Board";
 import type { EngineLine } from "./engine";
 import EvalBar from "./EvalBar";
 import EvalGraph from "./EvalGraph";
-import { BackIcon, BestIcon, FlipIcon, LeftIcon, RetryIcon, RightIcon } from "./icons";
+import { BackIcon, BestIcon, FlipIcon, LeftIcon, RetryIcon, RightIcon, SoundOffIcon, SoundOnIcon } from "./icons";
 import MoveBadge, { CLASS_STYLE } from "./MoveBadge";
 import ScreenHeader from "./ScreenHeader";
+import { play, readMuted, saveMuted, soundFor } from "./sound";
 
 const ERRORS: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
 /** A retry counts if it is within this many win-chance points of the best move. */
@@ -39,7 +40,9 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
   const last = game.moves.length;
   const [view, setView] = useState<View>(() => at(startPly, true));
   const [flipped, setFlipped] = useState(side === "b");
+  const [muted, setMuted] = useState(readMuted);
   const strip = useRef<HTMLDivElement>(null);
+  const heard = useRef<View | null>(null);
   const { ply, mode, tried } = view;
 
   const goTo = useCallback(
@@ -82,6 +85,28 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
   const score = review.scores[ply];
   const bestMove = move && graded?.bestSan ? new Chess(move.before).move(graded.bestSan) : null;
   const canRetry = graded !== null && bestMove !== null && ERRORS.includes(graded.classification);
+
+  // ── Sound ──
+  useEffect(() => {
+    const before = heard.current;
+    heard.current = view;
+    if (muted || before === view) return;
+    if (view.tried) {
+      if (view.tried !== before?.tried) play(view.tried.correct ? "correct" : "wrong");
+    } else if (view.mode === "best") {
+      if (bestMove) play(soundFor(bestMove));
+    } else if (view.mode === "game" && view.ply !== before?.ply) {
+      // Stepping back is just a piece being put back, whatever the move was.
+      if (view.forward && view.ply === last) play("end");
+      else play(view.forward ? soundFor(game.moves[view.ply - 1]) : "move");
+    }
+  }, [view, muted, bestMove, game, last]);
+
+  const toggleSound = () => {
+    saveMuted(!muted);
+    setMuted(!muted);
+    if (muted) play("move");
+  };
 
   // ── Trying a move ──
   const legal =
@@ -167,6 +192,9 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
           </button>
         }
       >
+        <button onClick={toggleSound} aria-label="Sound" aria-pressed={!muted} className="icon-btn">
+          {muted ? <SoundOffIcon /> : <SoundOnIcon />}
+        </button>
         <button onClick={() => setFlipped((f) => !f)} aria-label="Flip the board" className="icon-btn">
           <FlipIcon />
         </button>

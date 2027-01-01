@@ -17,7 +17,29 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Desktop: the board is as large as the window allows and keeps its place while
+   the panel beside it changes from progress to report to moves. */
+@media (min-width: 1024px) {
+  :root {
+    --board: min(100dvh - 9.5rem, 60rem);
+    --panel: clamp(22rem, 30vw, 27rem);
+  }
+}
+
 @layer components {
+  @media (min-width: 1024px) {
+    .game-width {
+      width: 100%;
+      max-width: calc(var(--board) + var(--panel) + 3.5rem);
+      margin-inline: auto;
+      padding-inline: 1rem;
+    }
+    .game-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel);
+      column-gap: 1.5rem;
+    }
+  }
   .btn-primary {
     @apply rounded-xl bg-accent px-5 py-3.5 text-lg font-extrabold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40;
   }

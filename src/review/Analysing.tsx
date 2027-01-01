@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Color } from "chess.js";
 import type { Game } from "./analysis";
 import Board from "./Board";
+import BoardFrame from "./BoardFrame";
 import { CloseIcon } from "./icons";
 import ScreenHeader from "./ScreenHeader";
 import { play, readMuted, soundFor } from "./sound";
@@ -30,7 +31,7 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
   }, [ply, muted, game, side]);
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-none">
       <ScreenHeader
         back={
           <button onClick={onExit} aria-label="Cancel" className="icon-btn">
@@ -40,18 +41,21 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
       >
         <SoundToggle muted={muted} onChange={setMuted} />
       </ScreenHeader>
-      <div className="my-auto pb-10">
-        <p className="truncate px-4 pb-4 text-center font-bold text-muted">
+      <div className="game-width game-columns my-auto pb-10 lg:my-0 lg:pb-6">
+        <p className="truncate px-4 pb-4 text-center font-bold text-muted lg:hidden">
           {game.white.name} vs {game.black.name}
         </p>
-        <Board
-          fen={game.positions[ply]}
-          flipped={side === "b"}
-          label="The game being analysed"
-          lastMove={ply > 0 ? game.moves[ply - 1] : null}
-          animate
-        />
-        <div className="px-4 pt-6">
+        <BoardFrame game={game} flipped={side === "b"} score={analysis.lines[ply]?.[0]?.score ?? null}>
+          <Board
+            fen={game.positions[ply]}
+            flipped={side === "b"}
+            label="The game being analysed"
+            lastMove={ply > 0 ? game.moves[ply - 1] : null}
+            animate
+          />
+        </BoardFrame>
+        <div className="px-4 pt-6 lg:mt-10 lg:self-start lg:rounded-2xl lg:bg-surface lg:p-6">
+          <h2 className="hidden pb-4 text-center text-xl font-extrabold lg:block">Analysing the game</h2>
           {error ? (
             <div role="alert" className="rounded-xl bg-surface p-4 text-center">
               <p className="mb-3">{error}</p>

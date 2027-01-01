@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Chess, type Color, type Move, type Square } from "chess.js";
 import { formatScore, lineToSan, moveLabel, winPercent, type Game, type MoveClass, type Review } from "./analysis";
 import Board from "./Board";
+import BoardFrame from "./BoardFrame";
 import type { EngineLine } from "./engine";
 import EvalBar from "./EvalBar";
 import EvalGraph from "./EvalGraph";
@@ -173,19 +174,8 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
       active ? "bg-raised text-white" : "text-muted hover:bg-surface hover:text-white"
     }`;
 
-  const player = (color: Color) => {
-    const { name, rating } = color === "w" ? game.white : game.black;
-    return (
-      <p className="hidden items-center gap-2 py-2 pl-9 font-bold lg:flex">
-        <span className={`h-3.5 w-3.5 rounded-sm border border-muted ${color === "w" ? "bg-white" : "bg-black"}`} />
-        {name}
-        {rating && <span className="font-semibold text-muted">({rating})</span>}
-      </p>
-    );
-  };
-
   return (
-    <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-6xl">
+    <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:h-dvh lg:min-h-[36rem] lg:max-w-none">
       <ScreenHeader
         back={
           <button onClick={onBack} aria-label="Back to the report" className="icon-btn">
@@ -199,7 +189,7 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
         </button>
       </ScreenHeader>
 
-      <div className="flex flex-1 flex-col lg:grid lg:flex-none lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:px-4 lg:pb-6">
+      <div className="game-width game-columns flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)] lg:pb-4">
         {/* Comment */}
         <div className="px-3 pb-3 pt-1 short:pb-2 short:pt-0 lg:col-start-2 lg:px-0 lg:pt-10">
           <EvalBar score={shownScore} flipped={flipped} horizontal className="mb-3 short:mb-2 lg:hidden" />
@@ -216,40 +206,38 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
         </div>
 
         {/* Board */}
-        <div className="mx-auto my-auto w-full max-w-[calc(100dvh-21.5rem)] short:max-w-[calc(100dvh-19rem)] lg:col-start-1 lg:mx-0 lg:row-span-2 lg:row-start-1 lg:my-0 lg:max-w-[calc(100dvh-10rem)]">
-          {player(flipped ? "w" : "b")}
-          <div className="flex gap-2">
-            <EvalBar score={shownScore} flipped={flipped} className="hidden lg:flex" />
-            <div className="min-w-0 flex-1">
-              <Board
-                fen={board.fen}
-                flipped={flipped}
-                label={mode === "game" ? `Board: ${moveLabel(game, ply)}` : `Board: ${title}`}
-                lastMove={board.lastMove}
-                kind={board.kind}
-                animate={view.forward || mode === "best" || Boolean(tried?.correct)}
-                onSquare={mode === "retry" ? onSquare : undefined}
-                selected={view.selected}
-                targets={legal.map((m) => m.to)}
-              />
-            </div>
-          </div>
-          {player(flipped ? "b" : "w")}
-        </div>
+        <BoardFrame
+          game={game}
+          flipped={flipped}
+          score={shownScore}
+          className="mx-auto my-auto w-full max-w-[calc(100dvh-21.5rem)] short:max-w-[calc(100dvh-19rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:my-0 lg:max-w-none"
+        >
+          <Board
+            fen={board.fen}
+            flipped={flipped}
+            label={mode === "game" ? `Board: ${moveLabel(game, ply)}` : `Board: ${title}`}
+            lastMove={board.lastMove}
+            kind={board.kind}
+            animate={view.forward || mode === "best" || Boolean(tried?.correct)}
+            onSquare={mode === "retry" ? onSquare : undefined}
+            selected={view.selected}
+            targets={legal.map((m) => m.to)}
+          />
+        </BoardFrame>
 
         {/* Moves and controls */}
-        <div className="flex flex-col lg:col-start-2 lg:gap-3">
+        <div className="flex flex-col lg:col-start-2 lg:min-h-0 lg:gap-3">
           <div className="hidden lg:block">
             <EvalGraph review={review} ply={ply} onSelect={goTo} describe={(p) => moveLabel(game, p)} />
           </div>
 
-          <div className="flex items-center px-1 py-1 lg:px-0 lg:py-0">
+          <div className="flex items-center px-1 py-1 lg:min-h-0 lg:flex-1 lg:items-stretch lg:px-0 lg:py-0">
             <button onClick={() => goTo((p) => p - 1)} disabled={ply === 0} aria-label="Previous move" className="icon-btn lg:hidden">
               <LeftIcon />
             </button>
             <div
               ref={strip}
-              className="no-scrollbar relative flex min-w-0 flex-1 items-center overflow-x-auto lg:grid lg:max-h-72 lg:grid-cols-[2.5rem_1fr_1fr] lg:overflow-y-auto lg:rounded-xl lg:bg-surface lg:p-3"
+              className="no-scrollbar relative flex min-w-0 flex-1 items-center overflow-x-auto lg:grid lg:auto-rows-min lg:grid-cols-[2.5rem_1fr_1fr] lg:content-start lg:overflow-y-auto lg:rounded-xl lg:bg-surface lg:p-3"
             >
               {game.moves.map((m, i) => {
                 const kind = review.moves[i].classification;
@@ -281,7 +269,7 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
             </button>
           </div>
 
-          <div className="safe-bottom sticky bottom-0 z-20 flex items-stretch gap-2 bg-canvas/95 px-3 pt-1 backdrop-blur lg:static lg:px-0">
+          <div className="safe-bottom sticky bottom-0 z-20 flex items-stretch gap-2 bg-canvas/95 px-3 pt-1 backdrop-blur lg:static lg:px-0 lg:pb-0 lg:pt-0">
             <button onClick={() => goTo((p) => p - 1)} disabled={ply === 0} className={`${toolCls(false)} !hidden lg:!flex`}>
               <LeftIcon />
               Previous
@@ -301,6 +289,9 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
               {ply === last ? "Finish" : "Next"}
             </button>
           </div>
+          <p className="hidden text-center text-xs text-muted lg:block">
+            Keyboard: ← and → to step, F to flip the board
+          </p>
         </div>
       </div>
     </div>

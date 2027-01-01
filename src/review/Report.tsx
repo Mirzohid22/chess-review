@@ -3,6 +3,8 @@
 import { useState, type ReactNode } from "react";
 import type { Color } from "chess.js";
 import { moveLabel, PHASES, type Game, type MoveClass, type Review } from "./analysis";
+import Board from "./Board";
+import BoardFrame from "./BoardFrame";
 import EvalGraph from "./EvalGraph";
 import { CloseIcon, DownIcon } from "./icons";
 import MoveBadge, { CLASS_ORDER, CLASS_STYLE } from "./MoveBadge";
@@ -32,6 +34,7 @@ type Props = {
 };
 
 export default function Report({ game, review, side, onExit, onStart }: Props) {
+  const last = game.moves.length;
   const [showAll, setShowAll] = useState(false);
   const colors: [Color, Color] = side === "w" ? ["w", "b"] : ["b", "w"];
   const players = { w: game.white, b: game.black };
@@ -42,8 +45,8 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
   const count = (kind: MoveClass, color: Color) =>
     review.moves.filter((m, i) => m.classification === kind && game.moves[i].color === color).length;
 
-  const row = (label: string, cell: (color: Color) => ReactNode, middle?: ReactNode) => (
-    <div key={label} className="grid grid-cols-[1fr_5.5rem_2rem_5.5rem] items-center py-1.5">
+  const row = (label: string, cell: (color: Color) => ReactNode, middle?: ReactNode, desktopOnly = false) => (
+    <div key={label} className={`${desktopOnly ? "hidden lg:grid" : "grid"} grid-cols-[1fr_5.5rem_2rem_5.5rem] items-center py-1.5`}>
       <span className="font-bold capitalize">{label}</span>
       <span className="flex justify-center">{cell(colors[0])}</span>
       <span className="flex justify-center">{middle}</span>
@@ -63,7 +66,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
   );
 
   return (
-    <div className="mx-auto max-w-lg">
+    <div className="mx-auto max-w-lg lg:max-w-none">
       <ScreenHeader
         back={
           <button onClick={onExit} aria-label="Back to games" className="icon-btn">
@@ -71,85 +74,104 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
           </button>
         }
       />
-      <div className="space-y-5 px-4 pb-6 pt-2">
-        <p className="rounded-2xl bg-white px-4 py-3 font-semibold text-slate-800">{summarise(game, review)}</p>
+      <div className="game-width game-columns">
+        <BoardFrame
+          game={game}
+          flipped={side === "b"}
+          score={review.scores[last]}
+          className="hidden lg:sticky lg:top-14 lg:block lg:self-start"
+        >
+          <Board
+            fen={game.positions[last]}
+            flipped={side === "b"}
+            label="The final position"
+            lastMove={game.moves[last - 1]}
+            kind={review.moves[last - 1].classification}
+          />
+        </BoardFrame>
+        <div className="lg:pt-10">
+          <div className="space-y-5 px-4 pb-6 pt-2 lg:px-0 lg:pt-0">
+            <p className="rounded-2xl bg-white px-4 py-3 font-semibold text-slate-800">{summarise(game, review)}</p>
 
-        <EvalGraph review={review} onSelect={onStart} describe={(p) => moveLabel(game, p)} className="h-24" />
+            <EvalGraph review={review} onSelect={onStart} describe={(p) => moveLabel(game, p)} className="h-24" />
 
-        <div>
-          <div className="grid grid-cols-[1fr_5.5rem_2rem_5.5rem] items-end pb-3">
-            <span className="self-center font-bold">Players</span>
-            {colors.map((color, i) => (
-              <span
-                key={color}
-                className={`flex min-w-0 flex-col items-center gap-1.5 ${i === 1 ? "col-start-4" : ""}`}
+            <div>
+              <div className="grid grid-cols-[1fr_5.5rem_2rem_5.5rem] items-end pb-3">
+                <span className="self-center font-bold">Players</span>
+                {colors.map((color, i) => (
+                  <span
+                    key={color}
+                    className={`flex min-w-0 flex-col items-center gap-1.5 ${i === 1 ? "col-start-4" : ""}`}
+                  >
+                    <span className="w-[calc(100%+1.25rem)] truncate text-center text-sm font-bold">{players[color].name}</span>
+                    <Avatar
+                      src={profiles[color]?.avatar}
+                      className={`h-20 w-20 rounded-xl border-[3px] ${color === "w" ? "border-white" : "border-raised"}`}
+                    />
+                    <span className="flex h-5 items-center gap-1.5 text-sm text-muted">
+                      {players[color].rating}
+                      <Flag code={profiles[color]?.country} />
+                    </span>
+                  </span>
+                ))}
+              </div>
+              {row("Accuracy", (color) => tile(color, review.accuracy[color]?.toFixed(1) ?? "–"))}
+            </div>
+
+            <div className="border-t border-line pt-3">
+              {CLASS_ORDER.map((kind) =>
+                row(
+                  CLASS_STYLE[kind].label,
+                  (color) => (
+                    <span className="text-xl font-extrabold tabular-nums" style={{ color: CLASS_STYLE[kind].color }}>
+                      {count(kind, color)}
+                    </span>
+                  ),
+                  <MoveBadge kind={kind} className="h-7 w-7" />,
+                  !showAll && !HEADLINE.includes(kind)
+                )
+              )}
+              <button
+                onClick={() => setShowAll((s) => !s)}
+                aria-expanded={showAll}
+                className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold text-muted hover:bg-surface lg:hidden"
               >
-                <span className="w-[calc(100%+1.25rem)] truncate text-center text-sm font-bold">{players[color].name}</span>
-                <Avatar
-                  src={profiles[color]?.avatar}
-                  className={`h-20 w-20 rounded-xl border-[3px] ${color === "w" ? "border-white" : "border-raised"}`}
-                />
-                <span className="flex h-5 items-center gap-1.5 text-sm text-muted">
-                  {players[color].rating}
-                  <Flag code={profiles[color]?.country} />
-                </span>
-              </span>
-            ))}
-          </div>
-          {row("Accuracy", (color) => tile(color, review.accuracy[color]?.toFixed(1) ?? "–"))}
-        </div>
+                {showAll ? "Show fewer" : "Show all grades"}
+                <DownIcon className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
+              </button>
+            </div>
 
-        <div className="border-t border-line pt-3">
-          {CLASS_ORDER.filter((kind) => showAll || HEADLINE.includes(kind)).map((kind) =>
-            row(
-              CLASS_STYLE[kind].label,
-              (color) => (
-                <span className="text-xl font-extrabold tabular-nums" style={{ color: CLASS_STYLE[kind].color }}>
-                  {count(kind, color)}
-                </span>
-              ),
-              <MoveBadge kind={kind} className="h-7 w-7" />
-            )
-          )}
-          <button
-            onClick={() => setShowAll((s) => !s)}
-            aria-expanded={showAll}
-            className="mt-1 flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-bold text-muted hover:bg-surface"
-          >
-            {showAll ? "Show fewer" : "Show all grades"}
-            <DownIcon className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
-          </button>
-        </div>
+            <div className="border-t border-line pt-3">
+              {row("Game rating", (color) => tile(color, review.performance[color] ?? "–"))}
+              <p className="mt-1 text-sm text-muted">
+                A rough Elo estimate from this one game. It can be off by several hundred points.
+              </p>
+            </div>
 
-        <div className="border-t border-line pt-3">
-          {row("Game rating", (color) => tile(color, review.performance[color] ?? "–"))}
-          <p className="mt-1 text-sm text-muted">
-            A rough Elo estimate from this one game. It can be off by several hundred points.
-          </p>
-        </div>
+            <div className="border-t border-line pt-3">
+              <h2 className="pb-1 font-extrabold">Accuracy by phase</h2>
+              {PHASES.map((phase) =>
+                row(phase, (color) => (
+                  <span className="text-lg font-extrabold tabular-nums">{review.phases[phase][color]?.toFixed(0) ?? "–"}</span>
+                ))
+              )}
+            </div>
 
-        <div className="border-t border-line pt-3">
-          <h2 className="pb-1 font-extrabold">Accuracy by phase</h2>
-          {PHASES.map((phase) =>
-            row(phase, (color) => (
-              <span className="text-lg font-extrabold tabular-nums">{review.phases[phase][color]?.toFixed(0) ?? "–"}</span>
-            ))
-          )}
-        </div>
-
-        {(review.opening || game.link) && (
-          <div className="space-y-1 border-t border-line pt-4 text-sm text-muted">
-            {review.opening && <p>Opening: {review.opening}</p>}
-            {game.link && (
-              <a href={game.link} target="_blank" rel="noreferrer" className="inline-block font-bold text-accent-soft hover:underline">
-                View on Chess.com
-              </a>
+            {(review.opening || game.link) && (
+              <div className="space-y-1 border-t border-line pt-4 text-sm text-muted">
+                {review.opening && <p>Opening: {review.opening}</p>}
+                {game.link && (
+                  <a href={game.link} target="_blank" rel="noreferrer" className="inline-block font-bold text-accent-soft hover:underline">
+                    View on Chess.com
+                  </a>
+                )}
+              </div>
             )}
           </div>
-        )}
-      </div>
-      <div className="safe-bottom sticky bottom-0 z-20 bg-canvas/95 px-4 pt-3 backdrop-blur">
-        <button onClick={() => onStart(1)} className="btn-primary w-full">Start review</button>
+          <div className="safe-bottom sticky bottom-0 z-20 bg-canvas/95 px-4 pt-3 backdrop-blur lg:px-0">
+            <button onClick={() => onStart(1)} className="btn-primary w-full">Start review</button>
+          </div>
+        </div>
       </div>
     </div>
   );

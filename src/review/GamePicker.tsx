@@ -71,12 +71,14 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
   }, []);
 
   const outcome = OUTCOMES[game.outcome];
+  const color = game.color === "w" ? "White" : "Black";
+  const date = new Date(game.endTime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
     <li ref={row}>
-      <button onClick={onOpen} className="flex w-full items-center gap-3 py-2.5 text-left transition active:opacity-70">
-        <span title={game.timeClass}>
+      <button onClick={onOpen} className="flex w-full items-center gap-3 py-2.5 text-left transition active:opacity-70 lg:px-3 lg:hover:bg-surface">
+        <span title={game.timeClass} className="flex items-center gap-2 xl:w-20">
           <TimeClassIcon timeClass={game.timeClass} />
-          <span className="sr-only">{game.timeClass}</span>
+          <span className="sr-only text-sm capitalize text-muted xl:not-sr-only">{game.timeClass}</span>
         </span>
         <Avatar src={profile?.avatar} className="h-11 w-11 rounded-lg" />
         <span className="min-w-0 flex-1">
@@ -85,16 +87,22 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
             <Flag code={profile?.country} />
           </span>
           <span className="block text-sm text-muted">
-            {game.opponentRating} · <span className="sr-only">you played </span>
-            {game.color === "w" ? "White" : "Black"} ·{" "}
-            {new Date(game.endTime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            {game.opponentRating}
+            <span className="xl:hidden">
+              {" "}· <span className="sr-only">you played </span>
+              {color} · {date}
+            </span>
           </span>
         </span>
-        <span className={`flex h-5 w-5 items-center justify-center rounded text-sm font-black leading-none ${outcome.color}`}>
-          <span aria-hidden>{outcome.sign}</span>
-          <span className="sr-only">{game.outcome}</span>
+        <span className="hidden w-16 text-sm text-muted xl:block">{color}</span>
+        <span className="hidden w-20 text-sm text-muted xl:block">{date}</span>
+        <span className="flex justify-center lg:w-16">
+          <span className={`flex h-5 w-5 items-center justify-center rounded text-sm font-black leading-none ${outcome.color}`}>
+            <span aria-hidden>{outcome.sign}</span>
+            <span className="sr-only">{game.outcome}</span>
+          </span>
         </span>
-        <span className="flex w-11 justify-center">
+        <span className="flex w-11 justify-center lg:w-20">
           {accuracy === undefined ? (
             <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent">
               <BestIcon className="h-6 w-6" />
@@ -280,7 +288,10 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
   useEffect(() => () => request.current?.abort(), []);
 
   return (
-    <main className="mx-auto max-w-lg px-4 pb-8 pt-6">
+    // On phones everything is one column, with the settings below the games.
+    <main className="mx-auto flex max-w-lg flex-col px-4 pb-8 pt-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-8 lg:pt-10">
+      <div className="contents lg:sticky lg:top-10 lg:block">
+        <div>
       <h1 className="text-3xl font-black">Game Review</h1>
       <p className="mt-1 text-muted">Every move graded by Stockfish, right in your browser.</p>
 
@@ -295,9 +306,8 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           onChange={setTab}
         />
       </div>
-
-      {tab === "chesscom" ? (
-        <section className="mt-4">
+          {tab === "chesscom" && (
+            <div className="mt-4">
           {player && (
             <>
               <PlayerRow players={recent} selected={player} onSelect={select} onAdd={onAdd} />
@@ -332,12 +342,34 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
               </button>
             </form>
           )}
+            </div>
+          )}
+        </div>
+      <section className="order-1 mt-8 border-t border-line pt-5">
+        <h2 className="pb-2 text-sm font-bold text-muted">Analysis depth</h2>
+        <Segments label="Analysis depth" options={DEPTHS} value={depth} onChange={onDepth} />
+      </section>
+      <footer className="order-1 mt-8 text-xs leading-relaxed text-muted">
+        Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Not affiliated with Chess.com. Engine:{" "}
+        <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
+          Stockfish.js
+        </a>{" "}
+        (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
+        JJTaynos, simone_ds and el_boss on Freesound.
+        <span className="mt-3 block">
+          To see how this site is used, we record visits: IP address, country, device, the Chess.com username chosen
+          and the time. IP addresses are erased after 90 days.
+        </span>
+      </footer>
+      </div>
 
+      {tab === "chesscom" ? (
+        <section>
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
           {player === "" && recent.length > 0 && (
             <>
-              <h2 className="pb-2 pt-6 text-lg font-extrabold">Profiles</h2>
-              <ul className="flex flex-col gap-2">
+              <h2 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0 lg:text-2xl">Profiles</h2>
+              <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
                 {recent.map((p) => (
                   <li key={p.username} className="flex items-center gap-1">
                     <ProfileCard
@@ -361,9 +393,12 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
 
           {player && games.length > 0 && (
             <>
-              <div className="flex items-center gap-2.5 pb-1 pt-6">
-                <h2 className="text-lg font-extrabold">Game history</h2>
-                <span className="ml-auto text-sm font-bold text-muted">Accuracy</span>
+              <div className="flex items-center gap-3 pb-1 pt-6 text-sm font-bold text-muted lg:px-3 lg:pt-0">
+                <h2 className="flex-1 text-lg font-extrabold text-white lg:text-2xl">Game history</h2>
+                <span className="hidden w-16 xl:block">Played</span>
+                <span className="hidden w-20 xl:block">Date</span>
+                <span className="hidden w-16 text-center lg:block">Result</span>
+                <span className="lg:w-20 lg:text-center">Accuracy</span>
               </div>
               <ul className="divide-y divide-line">
                 {games.map((game) => (
@@ -391,7 +426,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           )}
         </section>
       ) : (
-        <section className="mt-4">
+        <section className="mt-4 lg:mt-0">
           <textarea
             value={pgn}
             onChange={(e) => {
@@ -402,10 +437,10 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
             aria-label="PGN"
             placeholder="1. e4 e5 2. Nf3 Nc6 …"
             spellCheck={false}
-            className="field resize-y font-mono"
+            className="field resize-y font-mono lg:min-h-[28rem]"
           />
           {pgnError && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{pgnError}</p>}
-          <div className="mt-3 flex flex-col gap-2">
+          <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-stretch">
             <button disabled={!pgn.trim()} onClick={() => setPgnError(onPick(pgn, "w", null))} className="btn-primary">
               Review game
             </button>
@@ -421,24 +456,6 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           </div>
         </section>
       )}
-
-      <section className="mt-8 border-t border-line pt-5">
-        <h2 className="pb-2 text-sm font-bold text-muted">Analysis depth</h2>
-        <Segments label="Analysis depth" options={DEPTHS} value={depth} onChange={onDepth} />
-      </section>
-
-      <footer className="mt-8 text-xs leading-relaxed text-muted">
-        Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Not affiliated with Chess.com. Engine:{" "}
-        <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
-          Stockfish.js
-        </a>{" "}
-        (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
-        JJTaynos, simone_ds and el_boss on Freesound.
-        <span className="mt-3 block">
-          To see how this site is used, we record visits: IP address, country, device, the Chess.com username chosen
-          and the time. IP addresses are erased after 90 days.
-        </span>
-      </footer>
     </main>
   );
 }

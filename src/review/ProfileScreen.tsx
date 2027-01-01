@@ -78,7 +78,7 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
   ].filter((fact) => fact.value !== null);
 
   return (
-    <main className="mx-auto max-w-lg">
+    <main className="mx-auto max-w-lg lg:max-w-6xl">
       <ScreenHeader
         title="Profile"
         back={
@@ -87,7 +87,9 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
           </button>
         }
       />
-      <div className="px-4 pb-8 pt-3">
+      {/* On phones the two columns fold into one, with the links last. */}
+      <div className="flex flex-col px-4 pb-8 pt-3 lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-8 lg:pt-6">
+        <div className="contents lg:block">
         <div className="flex items-center gap-4">
           <Avatar src={profile?.avatar} className="h-24 w-24 rounded-2xl" />
           <div className="min-w-0">
@@ -117,7 +119,21 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
           </dl>
         )}
 
-        <h3 className="pb-2 pt-6 text-lg font-extrabold">Ratings</h3>
+        <div className="order-last mt-6 flex flex-col gap-2">
+          <a
+            href={`https://www.chess.com/member/${encodeURIComponent(player)}`}
+            target="_blank"
+            rel="noreferrer"
+            className="btn-quiet text-center"
+          >
+            Open on Chess.com
+          </a>
+          <button onClick={onSwitch} className="btn-quiet">Switch profile</button>
+        </div>
+        </div>
+
+        <div>
+        <h3 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0">Ratings</h3>
         {!stats ? (
           <p role="status" className="py-6 text-center text-muted">
             Ratings will show here once Chess.com answers.
@@ -125,7 +141,7 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
         ) : stats.ratings.length === 0 && stats.puzzles === null ? (
           <p className="py-6 text-center text-muted">No rated games yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
             {stats.ratings.map((r) => (
               <RatingRow
                 key={r.timeClass}
@@ -145,17 +161,6 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
             )}
           </ul>
         )}
-
-        <div className="mt-6 flex flex-col gap-2">
-          <a
-            href={`https://www.chess.com/member/${encodeURIComponent(player)}`}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-quiet text-center"
-          >
-            Open on Chess.com
-          </a>
-          <button onClick={onSwitch} className="btn-quiet">Switch profile</button>
         </div>
       </div>
     </main>

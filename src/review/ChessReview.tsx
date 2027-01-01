@@ -5,8 +5,10 @@ import type { Color } from "chess.js";
 import { parseGame, type Game } from "./analysis";
 import GamePicker from "./GamePicker";
 import GameReview from "./GameReview";
+import ProfileScreen from "./ProfileScreen";
+import { usePlayer } from "./usePlayer";
 
-type Screen = "home" | "report" | "walk";
+type Screen = "home" | "profile" | "report" | "walk";
 type Current = { id: string | null; game: Game; side: Color };
 
 const ACCURACY_KEY = "chess-review:accuracy";
@@ -24,6 +26,7 @@ export default function ChessReview() {
   const [screen, setScreen] = useState<Screen>("home");
   const [current, setCurrent] = useState<Current | null>(null);
   const [accuracies, setAccuracies] = useState<Record<string, number>>({});
+  const { player, card, remember, forget } = usePlayer();
   const homeScroll = useRef(0);
 
   // Screens are history entries, so the phone's back gesture steps through them.
@@ -44,6 +47,7 @@ export default function ChessReview() {
   }, [screen]);
 
   const show = (next: Screen) => {
+    if (screen === "home") homeScroll.current = window.scrollY;
     window.history.pushState({ screen: next }, "");
     setScreen(next);
   };
@@ -51,7 +55,6 @@ export default function ChessReview() {
   const open = (pgn: string, side: Color, id: string | null): string | null => {
     try {
       const game = parseGame(pgn);
-      homeScroll.current = window.scrollY;
       setCurrent({ id, game, side });
       show("report");
       return null;
@@ -73,13 +76,34 @@ export default function ChessReview() {
     [id]
   );
 
-  const inGame = screen !== "home" && current !== null;
+  const inGame = (screen === "report" || screen === "walk") && current !== null;
+  const inProfile = screen === "profile" && !!player;
   return (
     <>
       {/* Kept mounted so going back returns to the same list of games. */}
-      <div hidden={inGame}>
-        <GamePicker onPick={open} depth={depth} onDepth={setDepth} accuracies={accuracies} />
+      <div hidden={inGame || inProfile}>
+        <GamePicker
+          player={player}
+          card={card}
+          onPlayer={remember}
+          onProfile={() => show("profile")}
+          onPick={open}
+          depth={depth}
+          onDepth={setDepth}
+          accuracies={accuracies}
+        />
       </div>
+      {inProfile && (
+        <ProfileScreen
+          player={player}
+          card={card}
+          onBack={() => window.history.back()}
+          onSwitch={() => {
+            forget();
+            window.history.back();
+          }}
+        />
+      )}
       {inGame && (
         <GameReview
           game={current.game}

@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
-import { BestIcon, TimeClassIcon } from "./icons";
-import { Avatar, Flag, useProfile } from "./Player";
-
-const STORAGE_KEY = "chess-review:username";
+import { BestIcon, RightIcon, TimeClassIcon } from "./icons";
+import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
+import type { PlayerCard } from "./usePlayer";
 
 const SAMPLE_PGN = `[Event "Paris Opera"]
 [Date "1858.??.??"]
@@ -110,7 +109,44 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
   );
 }
 
+function ProfileCard({ player, card, onOpen }: { player: string; card: PlayerCard | null; onOpen: () => void }) {
+  const profile = card?.profile;
+  return (
+    <button
+      onClick={onOpen}
+      className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left transition hover:bg-raised active:scale-[0.99]"
+    >
+      <Avatar src={profile?.avatar} className="h-14 w-14 rounded-xl" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <TitleBadge title={profile?.title} />
+          <span className="truncate text-lg font-extrabold">{profile?.username ?? player}</span>
+          <Flag code={profile?.country} />
+        </span>
+        <span className="mt-1 flex gap-3.5 text-sm font-bold tabular-nums">
+          {card?.stats?.ratings
+            .filter((r) => r.timeClass !== "daily")
+            .map((r) => (
+              <span key={r.timeClass} className="flex items-center gap-1">
+                <TimeClassIcon timeClass={r.timeClass} />
+                <span className="sr-only">{r.timeClass}</span>
+                {r.rating}
+              </span>
+            ))}
+        </span>
+      </span>
+      <span className="sr-only">View profile</span>
+      <RightIcon className="h-5 w-5 text-muted" />
+    </button>
+  );
+}
+
 type Props = {
+  /** The remembered username: null while unknown, "" if there is none. */
+  player: string | null;
+  card: PlayerCard | null;
+  onPlayer: (username: string) => void;
+  onProfile: () => void;
   /** Opens a PGN; returns a message if it cannot be read. */
   onPick: (pgn: string, side: "w" | "b", id: string | null) => string | null;
   depth: number;
@@ -119,10 +155,9 @@ type Props = {
   accuracies: Record<string, number>;
 };
 
-export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props) {
+export default function GamePicker({ player, card, onPlayer, onProfile, onPick, depth, onDepth, accuracies }: Props) {
   const [tab, setTab] = useState<"chesscom" | "pgn">("chesscom");
   const [input, setInput] = useState("");
-  const [player, setPlayer] = useState("");
   const [games, setGames] = useState<GameSummary[]>([]);
   const [months, setMonths] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -130,6 +165,7 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
   const [pgn, setPgn] = useState("");
   const [pgnError, setPgnError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
+  const loaded = useRef("");
 
   const run = useCallback(async (task: (signal: AbortSignal) => Promise<void>) => {
     request.current?.abort();
@@ -149,22 +185,27 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
   const loadPlayer = useCallback(
     (name: string) =>
       run(async (signal) => {
-        setPlayer(name);
+        loaded.current = name;
         setGames([]);
         setMonths([]);
         const found = await fetchMonths(name, signal);
-        const first = found.length > 0 ? await fetchGames(found[0], name, signal) : [];
+        // Early in a month there is little to show, so reach back a little.
+        const first: GameSummary[] = [];
+        let read = 0;
+        while (read < Math.min(found.length, 3) && first.length < 10) {
+          first.push(...(await fetchGames(found[read++], name, signal)));
+        }
         if (signal.aborted) return;
-        localStorage.setItem(STORAGE_KEY, name);
         setGames(first);
-        setMonths(found.slice(1));
+        setMonths(found.slice(read));
+        onPlayer(name);
       }),
-    [run]
+    [run, onPlayer]
   );
 
   const loadOlder = () =>
     run(async (signal) => {
-      const older = await fetchGames(months[0], player, signal);
+      const older = await fetchGames(months[0], loaded.current, signal);
       if (signal.aborted) return;
       setGames((g) => [...g, ...older]);
       setMonths((m) => m.slice(1));
@@ -172,17 +213,10 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
 
   useEffect(() => {
     // Returning visitors pick up where they left off.
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      // Storage is only readable after hydration, so this cannot be initial state.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setInput(saved);
-      loadPlayer(saved);
-    }
-    return () => request.current?.abort();
-  }, [loadPlayer]);
+    if (player && loaded.current !== player) loadPlayer(player);
+  }, [player, loadPlayer]);
 
-  const me = useProfile(player || null);
+  useEffect(() => () => request.current?.abort(), []);
 
   return (
     <main className="mx-auto max-w-lg px-4 pb-8 pt-6">
@@ -203,37 +237,42 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
 
       {tab === "chesscom" ? (
         <section className="mt-4">
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (input.trim()) loadPlayer(input.trim());
-            }}
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              aria-label="Chess.com username"
-              placeholder="Chess.com username"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="search"
-              className="field"
-            />
-            <button type="submit" disabled={!input.trim()} className="btn-quiet shrink-0">
-              Find
-            </button>
-          </form>
+          {player && <ProfileCard player={player} card={card} onOpen={onProfile} />}
+          {player === "" && (
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!input.trim()) return;
+                loadPlayer(input.trim());
+              }}
+            >
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                aria-label="Chess.com username"
+                placeholder="Chess.com username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="search"
+                className="field"
+              />
+              <button type="submit" disabled={!input.trim()} className="btn-quiet shrink-0">
+                Continue
+              </button>
+            </form>
+          )}
 
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
+          {error && player && games.length === 0 && (
+            <button onClick={() => loadPlayer(player)} className="btn-quiet mt-3 w-full">Try again</button>
+          )}
 
-          {games.length > 0 && (
+          {player && games.length > 0 && (
             <>
               <div className="flex items-center gap-2.5 pb-1 pt-6">
-                <Avatar src={me?.avatar} className="h-8 w-8 rounded-lg" />
-                <h2 className="truncate text-lg font-extrabold">{player}</h2>
-                <Flag code={me?.country} />
+                <h2 className="text-lg font-extrabold">Your games</h2>
                 <span className="ml-auto text-sm font-bold text-muted">Accuracy</span>
               </div>
               <ul className="divide-y divide-line">
@@ -251,12 +290,12 @@ export default function GamePicker({ onPick, depth, onDepth, accuracies }: Props
 
           {loading ? (
             <p role="status" className="py-6 text-center text-muted">Loading games…</p>
-          ) : months.length > 0 ? (
+          ) : player && months.length > 0 ? (
             <button onClick={loadOlder} className="btn-quiet mt-3 w-full">Load an earlier month</button>
           ) : (
-            games.length === 0 && !error && (
+            player !== null && !(player && games.length > 0) && !error && (
               <p className="py-10 text-center text-muted">
-                {player ? `${player} has no standard games to review.` : "Enter a username to see recent games."}
+                {player ? `${player} has no standard games to review.` : "Enter your username once and this browser will remember it."}
               </p>
             )
           )}

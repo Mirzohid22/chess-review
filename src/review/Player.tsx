@@ -62,6 +62,11 @@ export function Flag({ code }: { code: string | null | undefined }) {
   );
 }
 
+/** A titled player's GM, IM and so on. */
+export function TitleBadge({ title }: { title: string | null | undefined }) {
+  return title ? <span className="rounded bg-[#a33b32] px-1.5 py-0.5 text-xs font-black">{title}</span> : null;
+}
+
 /** The player's picture, or a pawn for those without one. */
 export function Avatar({ src, className }: { src: string | null | undefined; className: string }) {
   const [broken, setBroken] = useState(false);

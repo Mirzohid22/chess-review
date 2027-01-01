@@ -73,33 +73,91 @@ export async function fetchGames(
     .reverse();
 }
 
-export type Profile = { country: string | null; avatar: string | null };
-
-const profiles = new Map<string, Promise<Profile | null>>();
 // Chess.com may refuse parallel requests, and a game list asks for many players.
 let lastLookup: Promise<unknown> = Promise.resolve();
 
-/** A player's flag and picture. Both are decoration, so this never rejects. */
+/** Waits its turn, then reads JSON. Resolves to null on any failure. */
+function lookUp<T>(path: string): Promise<T | null> {
+  const result = lastLookup
+    .then(() => fetch(`${API}/${path}`))
+    .then((res) => (res.ok ? (res.json() as Promise<T>) : null))
+    .catch(() => null);
+  lastLookup = result;
+  return result;
+}
+
+export type Profile = {
+  /** As the player writes it, capitals included. */
+  username: string;
+  country: string | null;
+  avatar: string | null;
+  name: string | null;
+  title: string | null;
+  league: string | null;
+  followers: number | null;
+  joined: number | null;
+};
+
+type ApiProfile = {
+  username: string;
+  url?: string;
+  country?: string;
+  avatar?: string;
+  name?: string;
+  title?: string;
+  league?: string;
+  followers?: number;
+  joined?: number;
+};
+
+const profiles = new Map<string, Promise<Profile | null>>();
+
+/** A player's public details, or null if they can't be had right now. */
 export function fetchProfile(username: string): Promise<Profile | null> {
   const key = username.toLowerCase();
   let profile = profiles.get(key);
   if (!profile) {
-    profile = lastLookup
-      .then(() => fetch(`${API}/${encodeURIComponent(key)}`))
-      .then((res) => {
-        if (!res.ok) throw new Error(String(res.status));
-        return res.json();
-      })
-      .then((data: { country?: string; avatar?: string }) => ({
-        country: data.country?.match(/\/([A-Z]{2})$/)?.[1] ?? null,
-        avatar: data.avatar?.startsWith("https://images.chesscomfiles.com/") ? data.avatar : null,
-      }))
-      .catch(() => {
+    profile = lookUp<ApiProfile>(encodeURIComponent(key)).then((data) => {
+      if (!data) {
         profiles.delete(key); // let a later view try again
         return null;
-      });
+      }
+      return {
+        username: data.url?.split("/").pop() || data.username,
+        country: data.country?.match(/\/([A-Z]{2})$/)?.[1] ?? null,
+        avatar: data.avatar?.startsWith("https://images.chesscomfiles.com/") ? data.avatar : null,
+        name: data.name || null,
+        title: data.title ?? null,
+        league: data.league ?? null,
+        followers: data.followers ?? null,
+        joined: data.joined ?? null,
+      };
+    });
     profiles.set(key, profile);
-    lastLookup = profile;
   }
   return profile;
+}
+
+export type Record = { win: number; draw: number; loss: number };
+export type RatingStats = { timeClass: string; rating: number; best: number | null; record: Record };
+export type Stats = {
+  ratings: RatingStats[];
+  /** Highest puzzle rating; the API has no current one. */
+  puzzles: number | null;
+};
+
+type ApiRating = { last?: { rating: number }; best?: { rating: number }; record?: Partial<Record> };
+type ApiStats = { [timeClass: `chess_${string}`]: ApiRating | undefined; tactics?: { highest?: { rating: number } } };
+
+/** Ratings and results in standard chess, or null if they can't be had right now. */
+export async function fetchStats(username: string): Promise<Stats | null> {
+  const data = await lookUp<ApiStats>(`${encodeURIComponent(username.toLowerCase())}/stats`);
+  if (!data) return null;
+  const ratings = ["rapid", "blitz", "bullet", "daily"].flatMap((timeClass): RatingStats[] => {
+    const found = data[`chess_${timeClass}`];
+    if (!found?.last) return [];
+    const { win = 0, draw = 0, loss = 0 } = found.record ?? {};
+    return [{ timeClass, rating: found.last.rating, best: found.best?.rating ?? null, record: { win, draw, loss } }];
+  });
+  return { ratings, puzzles: data.tactics?.highest?.rating ?? null };
 }

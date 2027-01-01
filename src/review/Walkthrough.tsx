@@ -208,6 +208,7 @@ export default function Walkthrough({ game, review, lines, side, startPly, onBac
         {/* Board */}
         <BoardFrame
           game={game}
+          fen={board.fen}
           flipped={flipped}
           score={shownScore}
           className="mx-auto my-auto w-full max-w-[calc(100dvh-21.5rem)] short:max-w-[calc(100dvh-19rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:my-0 lg:max-w-none"

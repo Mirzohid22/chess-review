@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import type { Color } from "chess.js";
 import type { Game } from "./analysis";
 import { fetchProfile, type Profile } from "./chesscom";
+import { materialFor } from "./material";
 
 // Chess.com's own codes for places outside ISO 3166.
 const SPECIAL: Record<string, { file: string; name: string }> = {
@@ -79,8 +80,45 @@ export function Avatar({ src, className }: { src: string | null | undefined; cla
   );
 }
 
-/** One side of a game: picture, title, name, rating and flag. */
-export function PlayerTag({ game, color, className = "" }: { game: Game; color: Color; className?: string }) {
+const PIECE_NAMES = { p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen" };
+
+/** The pieces a player has taken, and by how many points they lead. */
+function Captured({ game, color, fen }: { game: Game; color: Color; fen: string }) {
+  const { taken, lead } = materialFor(color, game.positions[0], fen);
+  const theirs = color === "w" ? "b" : "w";
+  const words = taken.map(({ piece, count }) => `${count} ${PIECE_NAMES[piece]}${count > 1 ? "s" : ""}`).join(", ");
+  // Flat shapes: a black piece drawn in full would vanish on the dark page.
+  return (
+    <span className="-ml-0.5 flex h-[1.125rem] items-center gap-0.5 text-sm font-bold leading-none text-muted">
+      {words && <span className="sr-only">{`Captured ${words}.`}</span>}
+      {taken.map(({ piece, count }) => (
+        <span key={piece} aria-hidden className="flex">
+          {Array.from({ length: count }, (_, i) => (
+            <span
+              key={i}
+              className={`h-[1.125rem] w-[1.125rem] ${i > 0 ? "-ml-2" : ""} ${theirs === "w" ? "bg-white" : "bg-[#8593a1]"}`}
+              style={{ mask: `url(/chess/pieces/${theirs}${piece.toUpperCase()}.svg) center / 118%` }}
+            />
+          ))}
+        </span>
+      ))}
+      {lead > 0 && (
+        <span className="pl-1 tabular-nums">
+          +{lead}
+          <span className="sr-only"> points ahead</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** One side of a game: picture, title, name, rating and flag, with the pieces taken so far below. */
+export function PlayerTag({ game, color, fen, className = "" }: {
+  game: Game;
+  color: Color;
+  fen: string;
+  className?: string;
+}) {
   const { name, rating } = color === "w" ? game.white : game.black;
   // Names in a pasted game from elsewhere could belong to anyone on Chess.com.
   const profile = useProfile(game.link ? name : null, true);
@@ -88,12 +126,17 @@ export function PlayerTag({ game, color, className = "" }: { game: Game; color: 
     <div className={`min-w-0 items-center gap-2 ${className}`}>
       <Avatar
         src={profile?.avatar}
-        className={`h-8 w-8 rounded-md border-2 ${color === "w" ? "border-white" : "border-[#5b6672]"}`}
+        className={`h-9 w-9 rounded-md border-2 ${color === "w" ? "border-white" : "border-[#5b6672]"}`}
       />
-      <TitleBadge title={profile?.title} />
-      <span className="truncate font-bold">{name}</span>
-      {rating && <span className="font-semibold text-muted">({rating})</span>}
-      <Flag code={profile?.country} />
+      <div className="min-w-0">
+        <div className="flex h-5 items-center gap-2 leading-5">
+          <TitleBadge title={profile?.title} />
+          <span className="truncate font-bold">{name}</span>
+          {rating && <span className="font-semibold text-muted">({rating})</span>}
+          <Flag code={profile?.country} />
+        </div>
+        <Captured game={game} color={color} fen={fen} />
+      </div>
     </div>
   );
 }

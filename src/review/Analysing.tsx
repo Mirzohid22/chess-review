@@ -42,7 +42,7 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
         <SoundToggle muted={muted} onChange={setMuted} />
       </ScreenHeader>
       <div className="game-width game-columns my-auto pb-10 lg:my-0 lg:pb-6">
-        <BoardFrame game={game} flipped={side === "b"} score={analysis.lines[ply]?.[0]?.score ?? null} namesOnPhones="always">
+        <BoardFrame game={game} fen={game.positions[ply]} flipped={side === "b"} score={analysis.lines[ply]?.[0]?.score ?? null} namesOnPhones="always">
           <Board
             fen={game.positions[ply]}
             flipped={side === "b"}

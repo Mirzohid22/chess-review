@@ -77,6 +77,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
       <div className="game-width game-columns">
         <BoardFrame
           game={game}
+          fen={game.positions[last]}
           flipped={side === "b"}
           score={review.scores[last]}
           className="hidden lg:sticky lg:top-14 lg:block lg:self-start"

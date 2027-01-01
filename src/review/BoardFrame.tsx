@@ -7,6 +7,8 @@ import { PlayerTag } from "./Player";
 
 type Props = {
   game: Game;
+  /** The position on the board, for the pieces taken so far. */
+  fen: string;
   flipped: boolean;
   score: Score | null;
   /** Phones show the names always, or only where the screen is tall enough. */
@@ -16,11 +18,12 @@ type Props = {
 };
 
 /** The board between its two players. On desktop it gains an upright evaluation bar. */
-export default function BoardFrame({ game, flipped, score, namesOnPhones = "tall", className = "", children }: Props) {
+export default function BoardFrame({ game, fen, flipped, score, namesOnPhones = "tall", className = "", children }: Props) {
   const player = (color: Color) => (
     <PlayerTag
       key={color}
       game={game}
+      fen={fen}
       color={color}
       className={`h-10 px-3 lg:flex lg:pl-9 lg:pr-0 ${namesOnPhones === "always" ? "flex" : "hidden tall:flex"}`}
     />

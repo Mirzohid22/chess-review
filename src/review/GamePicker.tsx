@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
-import { BestIcon, RightIcon, TimeClassIcon } from "./icons";
+import { BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
 import type { PlayerCard } from "./usePlayer";
 
@@ -109,12 +109,19 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
   );
 }
 
-function ProfileCard({ player, card, onOpen }: { player: string; card: PlayerCard | null; onOpen: () => void }) {
+function ProfileCard({ player, card, action, arrow = false, onOpen }: {
+  player: string;
+  card: PlayerCard | null;
+  /** What tapping does, for screen readers. */
+  action: string;
+  arrow?: boolean;
+  onOpen: () => void;
+}) {
   const profile = card?.profile;
   return (
     <button
       onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left transition hover:bg-raised active:scale-[0.99]"
+      className="flex w-full min-w-0 items-center gap-3 rounded-2xl bg-surface p-3 text-left transition hover:bg-raised active:scale-[0.99]"
     >
       <Avatar src={profile?.avatar} className="h-14 w-14 rounded-xl" />
       <span className="min-w-0 flex-1">
@@ -135,8 +142,8 @@ function ProfileCard({ player, card, onOpen }: { player: string; card: PlayerCar
             ))}
         </span>
       </span>
-      <span className="sr-only">View profile</span>
-      <RightIcon className="h-5 w-5 text-muted" />
+      <span className="sr-only">{action}</span>
+      {arrow && <RightIcon className="h-5 w-5 text-muted" />}
     </button>
   );
 }
@@ -145,7 +152,10 @@ type Props = {
   /** The remembered username: null while unknown, "" if there is none. */
   player: string | null;
   card: PlayerCard | null;
+  /** Players used before, latest first. */
+  recent: PlayerCard[];
   onPlayer: (username: string) => void;
+  onForget: (username: string) => void;
   onProfile: () => void;
   /** Opens a PGN; returns a message if it cannot be read. */
   onPick: (pgn: string, side: "w" | "b", id: string | null) => string | null;
@@ -155,7 +165,7 @@ type Props = {
   accuracies: Record<string, number>;
 };
 
-export default function GamePicker({ player, card, onPlayer, onProfile, onPick, depth, onDepth, accuracies }: Props) {
+export default function GamePicker({ player, card, recent, onPlayer, onForget, onProfile, onPick, depth, onDepth, accuracies }: Props) {
   const [tab, setTab] = useState<"chesscom" | "pgn">("chesscom");
   const [input, setInput] = useState("");
   const [games, setGames] = useState<GameSummary[]>([]);
@@ -183,7 +193,7 @@ export default function GamePicker({ player, card, onPlayer, onProfile, onPick, 
   }, []);
 
   const loadPlayer = useCallback(
-    (name: string) =>
+    (name: string, onFound?: (name: string) => void) =>
       run(async (signal) => {
         loaded.current = name;
         setGames([]);
@@ -198,9 +208,9 @@ export default function GamePicker({ player, card, onPlayer, onProfile, onPick, 
         if (signal.aborted) return;
         setGames(first);
         setMonths(found.slice(read));
-        onPlayer(name);
+        onFound?.(name);
       }),
-    [run, onPlayer]
+    [run]
   );
 
   const loadOlder = () =>
@@ -237,14 +247,17 @@ export default function GamePicker({ player, card, onPlayer, onProfile, onPick, 
 
       {tab === "chesscom" ? (
         <section className="mt-4">
-          {player && <ProfileCard player={player} card={card} onOpen={onProfile} />}
+          {player && <ProfileCard player={player} card={card} action="View profile" arrow onOpen={onProfile} />}
           {player === "" && (
             <form
               className="flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!input.trim()) return;
-                loadPlayer(input.trim());
+                loadPlayer(input.trim(), (name) => {
+                  setInput("");
+                  onPlayer(name);
+                });
               }}
             >
               <input
@@ -265,6 +278,31 @@ export default function GamePicker({ player, card, onPlayer, onProfile, onPick, 
           )}
 
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
+          {player === "" && recent.length > 0 && (
+            <>
+              <h2 className="pb-2 pt-6 text-lg font-extrabold">Recent profiles</h2>
+              <ul className="flex flex-col gap-2">
+                {recent.map((p) => (
+                  <li key={p.username} className="flex items-center gap-1">
+                    <ProfileCard
+                      player={p.username}
+                      card={p}
+                      action="Use this profile"
+                      onOpen={() => {
+                        loaded.current = ""; // always fetch: the list may be stale
+                        setInput("");
+                        onPlayer(p.username);
+                      }}
+                    />
+                    <button onClick={() => onForget(p.username)} aria-label={`Remove ${p.username}`} className="icon-btn">
+                      <CloseIcon className="h-5 w-5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
           {error && player && games.length === 0 && (
             <button onClick={() => loadPlayer(player)} className="btn-quiet mt-3 w-full">Try again</button>
           )}
@@ -293,7 +331,7 @@ export default function GamePicker({ player, card, onPlayer, onProfile, onPick, 
           ) : player && months.length > 0 ? (
             <button onClick={loadOlder} className="btn-quiet mt-3 w-full">Load an earlier month</button>
           ) : (
-            player !== null && !(player && games.length > 0) && !error && (
+            player !== null && !(player ? games.length : recent.length) && !error && (
               <p className="py-10 text-center text-muted">
                 {player ? `${player} has no standard games to review.` : "Enter your username once and this browser will remember it."}
               </p>

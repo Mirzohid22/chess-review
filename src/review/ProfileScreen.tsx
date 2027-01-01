@@ -155,7 +155,7 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
           >
             Open on Chess.com
           </a>
-          <button onClick={onSwitch} className="btn-quiet">Use a different username</button>
+          <button onClick={onSwitch} className="btn-quiet">Switch profile</button>
         </div>
       </div>
     </main>

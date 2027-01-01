@@ -26,7 +26,7 @@ export default function ChessReview() {
   const [screen, setScreen] = useState<Screen>("home");
   const [current, setCurrent] = useState<Current | null>(null);
   const [accuracies, setAccuracies] = useState<Record<string, number>>({});
-  const { player, card, remember, forget } = usePlayer();
+  const { player, card, recent, choose, leave, forget } = usePlayer();
   const homeScroll = useRef(0);
 
   // Screens are history entries, so the phone's back gesture steps through them.
@@ -85,7 +85,9 @@ export default function ChessReview() {
         <GamePicker
           player={player}
           card={card}
-          onPlayer={remember}
+          recent={recent}
+          onPlayer={choose}
+          onForget={forget}
           onProfile={() => show("profile")}
           onPick={open}
           depth={depth}
@@ -99,7 +101,7 @@ export default function ChessReview() {
           card={card}
           onBack={() => window.history.back()}
           onSwitch={() => {
-            forget();
+            leave();
             window.history.back();
           }}
         />

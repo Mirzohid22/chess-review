@@ -29,3 +29,9 @@ Stockfish.js is GPL-3.0; keep its licence and the on-page credit when deploying.
 Sources for the engine, pieces and openings are in `public/chess/README.md`.
 Sound sources are in `public/sounds/README.md` (CC0).
 Flags are from [flag-icons](https://github.com/lipis/flag-icons) (MIT).
+
+## Deploying
+
+`deploy/deploy.sh` builds the site and uploads it to the server (`lab` by default). The first time, add a DNS
+record for chess.mirzohid.online, run the script, then run `sudo bash ~/chess-review-deploy/setup.sh` on the
+server to create the nginx site and its certificate. After that, `deploy/deploy.sh` alone publishes an update.

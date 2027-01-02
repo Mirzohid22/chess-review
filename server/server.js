@@ -58,7 +58,7 @@ function toEvent(body, req) {
     ip,
     country: maxmind.validate(ip) ? countries.get(ip)?.country_code ?? null : null,
     device: /iPad|Tablet/i.test(agent) ? "Tablet" : /Mobi|Android/i.test(agent) ? "Phone" : "Computer",
-    username: text(body.username, /^[\w-]{2,30}$/),
+    username: text(body.username, /^(lichess:)?[\w-]{2,30}$/),
     typed: body.typed === true ? 1 : 0,
     referrer: text(body.referrer, /^[a-z0-9.-]{3,100}$/),
   };

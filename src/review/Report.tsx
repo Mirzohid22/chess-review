@@ -9,6 +9,7 @@ import EvalGraph from "./EvalGraph";
 import { CloseIcon, DownIcon } from "./icons";
 import MoveBadge, { CLASS_ORDER, CLASS_STYLE } from "./MoveBadge";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
+import { SITE_NAME } from "./players";
 import ScreenHeader from "./ScreenHeader";
 
 const HEADLINE: MoveClass[] = ["brilliant", "great", "best", "mistake", "miss", "blunder"];
@@ -38,8 +39,8 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
   const [showAll, setShowAll] = useState(false);
   const colors: [Color, Color] = side === "w" ? ["w", "b"] : ["b", "w"];
   const players = { w: game.white, b: game.black };
-  const white = useProfile(game.link ? game.white.name : null, true);
-  const black = useProfile(game.link ? game.black.name : null, true);
+  const white = useProfile(game.white.account, true);
+  const black = useProfile(game.black.account, true);
   const profiles = { w: white, b: black };
 
   const count = (kind: MoveClass, color: Color) =>
@@ -164,7 +165,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
                 {review.opening && <p>Opening: {review.opening}</p>}
                 {game.link && (
                   <a href={game.link} target="_blank" rel="noreferrer" className="inline-block font-bold text-accent-soft hover:underline">
-                    View on Chess.com
+                    View on {SITE_NAME[game.site!]}
                   </a>
                 )}
               </div>

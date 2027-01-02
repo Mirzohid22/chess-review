@@ -74,6 +74,7 @@ test("counts real visits and ignores junk", async () => {
   const send = (body, headers) => post("/api/event", body, { ...agent, ...headers });
   assert.equal((await send({ type: "visit", visitor })).status, 204);
   assert.equal((await send({ type: "review", visitor, username: "Hikaru" })).status, 204);
+  assert.equal((await send({ type: "player", visitor, username: "lichess:Hikaru" })).status, 204);
   assert.equal((await send({ type: "visit", visitor: "me" })).status, 400);
   assert.equal((await send({ type: "drop", visitor })).status, 400);
   assert.equal((await send({ type: "visit", visitor }, { "User-Agent": "Googlebot" })).status, 400);

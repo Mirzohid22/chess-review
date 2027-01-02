@@ -44,7 +44,7 @@ export function TimeClassIcon({ timeClass }: { timeClass: string }) {
       </Icon>
     );
   }
-  if (timeClass === "rapid") {
+  if (timeClass === "rapid" || timeClass === "classical") {
     return (
       <Icon className="w-5 h-5 text-emerald-400">
         <circle cx="12" cy="13.5" r="7.5" />

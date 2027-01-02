@@ -44,10 +44,13 @@ const country = (code) => (code ? [flag(code), regions.of(code)] : ["Unknown"]);
 
 // ── Chess.com pictures ──
 // Asked for one at a time, which is what Chess.com wants, and kept for the session.
+const LICHESS = "lichess:";
+const bare = (name) => (name.startsWith(LICHESS) ? name.slice(LICHESS.length) : name);
 const AVATARS = "https://images.chesscomfiles.com/";
 const faces = new Map();
 let line = Promise.resolve();
 function face(name) {
+  if (name.startsWith(LICHESS)) return Promise.resolve({}); // no pictures there
   const key = name.toLowerCase();
   if (!faces.has(key)) {
     const saved = sessionStorage.getItem(`face:${key}`);
@@ -67,15 +70,16 @@ function face(name) {
   return faces.get(key);
 }
 function avatar(name) {
-  const holder = el("span", { className: "avatar" }, name ? name[0].toUpperCase() : "?");
+  const holder = el("span", { className: "avatar" }, name ? bare(name)[0].toUpperCase() : "?");
   if (name) face(name).then((found) => {
     if (found.avatar) holder.replaceChildren(el("img", { src: found.avatar, alt: "" }));
   });
   return holder;
 }
 function account(name) {
-  const link = el("a", { href: `https://www.chess.com/member/${encodeURIComponent(name)}`, target: "_blank", rel: "noreferrer" }, name);
-  const extras = el("span", { className: "extras" });
+  const base = name.startsWith(LICHESS) ? "https://lichess.org/@/" : "https://www.chess.com/member/";
+  const link = el("a", { href: base + encodeURIComponent(bare(name)), target: "_blank", rel: "noreferrer" }, bare(name));
+  const extras = el("span", { className: "extras" }, name.startsWith(LICHESS) ? "Lichess" : "");
   face(name).then((found) => {
     if (found.title) link.before(el("b", { className: "title" }, found.title));
     if (found.country) extras.append(flag(found.country));
@@ -238,7 +242,7 @@ function activity(rows) {
   return el("ol", { className: "feed", tabIndex: 0 }, rows.map((row) => el("li", {},
     el("span", { className: `mark ${row.type}` }, avatar(row.username)),
     el("span", {},
-      el("span", {}, el("b", {}, row.username ?? "Someone"), ` ${ACTIONS[row.type]}`),
+      el("span", {}, el("b", {}, row.username ? bare(row.username) : "Someone"), ` ${ACTIONS[row.type]}`),
       el("small", {}, flag(row.country), [row.country && regions.of(row.country), row.device].filter(Boolean).join(" · "))),
     el("time", { title: timeText(row.at) }, ago(row.at)))));
 }

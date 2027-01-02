@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchProfile, fetchStats, type Profile, type Stats } from "./chesscom";
+import type { Profile, Stats } from "./chesscom";
+import { fetchProfile, fetchStats, samePlayer as same, type PlayerId } from "./players";
 import { track } from "./track";
 
 const USERNAME_KEY = "chess-review:username";
@@ -10,9 +11,7 @@ const MAX_PLAYERS = 5;
 /** Offered to every visitor until they remove them or use others. */
 const DEFAULT_PLAYERS = ["Javokhir_Sindarov05", "ChessWarrior7197", "Hikaru", "device_22"];
 
-export type PlayerCard = { username: string; profile: Profile | null; stats: Stats | null };
-
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export type PlayerCard = { username: PlayerId; profile: Profile | null; stats: Stats | null };
 
 function readPlayers(): PlayerCard[] {
   try {
@@ -25,7 +24,7 @@ function readPlayers(): PlayerCard[] {
 
 /**
  * The player in use and the last few used, remembered in this browser. Saved
- * profiles show at once; the one in use is refreshed from Chess.com.
+ * profiles show at once; the one in use is refreshed from its site.
  */
 export function usePlayer() {
   /** null until storage has been read; "" when nobody is chosen. */

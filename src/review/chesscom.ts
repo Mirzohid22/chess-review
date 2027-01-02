@@ -2,6 +2,7 @@
 // calls it directly: https://www.chess.com/news/view/published-data-api
 
 import type { GameLink } from "./gameLink";
+import type { GamePage, Site } from "./players";
 
 const API = "https://api.chess.com/pub/player";
 
@@ -19,13 +20,19 @@ type ApiGame = {
 };
 
 export type GameSummary = {
+  /** The game's address. */
   id: string;
+  site: Site;
   pgn: string;
   endTime: number;
   timeClass: string;
+  /** The side the game is seen from, and who played it. */
   color: "w" | "b";
+  player: string;
   opponent: string;
-  opponentRating: number;
+  /** False for computers and visitors without an account. */
+  hasProfile: boolean;
+  opponentRating: number | null;
   outcome: "Won" | "Lost" | "Drew";
 };
 
@@ -58,11 +65,14 @@ function summarise(g: ApiGame, username: string): GameSummary {
   const [me, opponent] = isWhite ? [g.white, g.black] : [g.black, g.white];
   return {
     id: g.url,
+    site: "chesscom",
     pgn: g.pgn!,
     endTime: g.end_time,
     timeClass: g.time_class,
     color: isWhite ? "w" : "b",
+    player: me.username,
     opponent: opponent.username,
+    hasProfile: true,
     opponentRating: opponent.rating,
     outcome: me.result === "win" ? "Won" : DRAWS.includes(me.result) ? "Drew" : "Lost",
   };
@@ -77,6 +87,20 @@ export async function fetchGames(
   const { games } = await getJson<{ games: ApiGame[] }>(monthUrl, signal);
   return games.filter(isReviewable).map((g) => summarise(g, username)).reverse();
 }
+
+/** Reads months until there is enough to show; early in a month one has little. */
+async function readMonths(months: string[], most: number, username: string, signal: AbortSignal): Promise<GamePage> {
+  const games: GameSummary[] = [];
+  let read = 0;
+  while (read < Math.min(months.length, most) && games.length < 10) {
+    games.push(...(await fetchGames(months[read++], username, signal)));
+  }
+  const rest = months.slice(read);
+  return { games, older: rest.length > 0 ? (next) => readMonths(rest, 1, username, next) : null };
+}
+
+export const fetchLatest = async (username: string, signal: AbortSignal) =>
+  readMonths(await fetchMonths(username, signal), 3, username, signal);
 
 /**
  * Finds a linked game by going back through a player's months, as the API has
@@ -199,11 +223,20 @@ export function fetchProfile(username: string, urgent = false): Promise<Profile 
 }
 
 export type Record = { win: number; draw: number; loss: number };
-export type RatingStats = { timeClass: string; rating: number; best: number | null; record: Record };
+export type RatingStats = {
+  timeClass: string;
+  rating: number;
+  best: number | null;
+  /** Chess.com tells the results, Lichess only how many games. */
+  record?: Record;
+  games?: number;
+};
 export type Stats = {
   ratings: RatingStats[];
-  /** Highest puzzle rating; the API has no current one. */
+  /** The highest on Chess.com, whose API has no current one; the current on Lichess. */
   puzzles: number | null;
+  /** Results over all ratings, where they are not told for each. */
+  total?: Record;
 };
 
 type ApiRating = { last?: { rating: number }; best?: { rating: number }; record?: Partial<Record> };

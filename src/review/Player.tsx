@@ -7,8 +7,9 @@
 import { useEffect, useState } from "react";
 import type { Color } from "chess.js";
 import type { Game } from "./analysis";
-import { fetchProfile, type Profile } from "./chesscom";
+import type { Profile } from "./chesscom";
 import { materialFor } from "./material";
+import { fetchProfile, type PlayerId } from "./players";
 
 // Chess.com's own codes for places outside ISO 3166.
 const SPECIAL: Record<string, { file: string; name: string }> = {
@@ -32,8 +33,8 @@ function countryName(code: string): string {
   }
 }
 
-/** Looks a player up on Chess.com; pass null to hold off. Urgent lookups skip the queue. */
-export function useProfile(username: string | null, urgent = false): Profile | null {
+/** Looks a player up on their site; pass null to hold off. Urgent lookups skip the queue. */
+export function useProfile(username: PlayerId | null, urgent = false): Profile | null {
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => {
     if (!username) return;
@@ -119,9 +120,8 @@ export function PlayerTag({ game, color, fen, className = "" }: {
   fen: string;
   className?: string;
 }) {
-  const { name, rating } = color === "w" ? game.white : game.black;
-  // Names in a pasted game from elsewhere could belong to anyone on Chess.com.
-  const profile = useProfile(game.link ? name : null, true);
+  const { name, rating, account } = color === "w" ? game.white : game.black;
+  const profile = useProfile(account, true);
   return (
     <div className={`min-w-0 items-center gap-2 ${className}`}>
       <Avatar

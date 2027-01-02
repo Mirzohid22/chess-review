@@ -2,11 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Author from "./Author";
-import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
+import type { GameSummary } from "./chesscom";
 import { readGameLink } from "./gameLink";
 import { AddIcon, BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
 import LinkedGame from "./LinkedGame";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
+import {
+  fetchLatest, nameOf, playerId, samePlayer, SITE_NAME, siteOf, type GamePage, type PlayerId, type Site,
+} from "./players";
 import type { PlayerCard } from "./usePlayer";
 
 const SAMPLE_PGN = `[Event "Paris Opera"]
@@ -63,7 +66,7 @@ function Segments<T extends string | number>({
 function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: number; onOpen: () => void }) {
   const row = useRef<HTMLLIElement>(null);
   const [seen, setSeen] = useState(false);
-  const profile = useProfile(seen ? game.opponent : null);
+  const profile = useProfile(seen && game.hasProfile ? playerId(game.site, game.opponent) : null);
 
   // Only look players up once their row scrolls into view.
   useEffect(() => {
@@ -96,7 +99,7 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
           <span className="block text-sm text-muted">
             {game.opponentRating}
             <span className="xl:hidden">
-              {" "}· <span className="sr-only">you played </span>
+              {game.opponentRating !== null && " · "}<span className="sr-only">you played </span>
               {color} · {date}
             </span>
           </span>
@@ -124,8 +127,13 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
   );
 }
 
+/** Sets these accounts apart, as the same name can be used on both sites. */
+const LichessTag = () => (
+  <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs font-bold text-slate-200">Lichess</span>
+);
+
 function ProfileCard({ player, card, action, arrow = false, onOpen }: {
-  player: string;
+  player: PlayerId;
   card: PlayerCard | null;
   /** What tapping does, for screen readers. */
   action: string;
@@ -142,12 +150,14 @@ function ProfileCard({ player, card, action, arrow = false, onOpen }: {
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <TitleBadge title={profile?.title} />
-          <span className="truncate text-lg font-extrabold">{profile?.username ?? player}</span>
+          <span className="truncate text-lg font-extrabold">{profile?.username ?? nameOf(player)}</span>
           <Flag code={profile?.country} />
+          {siteOf(player) === "lichess" && <LichessTag />}
         </span>
-        <span className="mt-1 flex gap-3.5 text-sm font-bold tabular-nums">
+        <span className="mt-1 flex h-5 flex-wrap gap-x-3.5 overflow-hidden text-sm font-bold tabular-nums">
           {card?.stats?.ratings
             .filter((r) => r.timeClass !== "daily")
+            .slice(0, 3)
             .map((r) => (
               <span key={r.timeClass} className="flex items-center gap-1">
                 <TimeClassIcon timeClass={r.timeClass} />
@@ -167,15 +177,15 @@ function ProfileCard({ player, card, action, arrow = false, onOpen }: {
 function PlayerRow({ players, selected, onSelect, onAdd }: {
   players: PlayerCard[];
   selected: string;
-  onSelect: (username: string) => void;
+  onSelect: (player: PlayerId) => void;
   onAdd: () => void;
 }) {
   // By name, so that faces stay put when another one is chosen.
-  const sorted = [...players].sort((a, b) => a.username.localeCompare(b.username));
+  const sorted = [...players].sort((a, b) => nameOf(a.username).localeCompare(nameOf(b.username)));
   return (
     <div role="group" aria-label="Profiles" className="-mx-2 mb-3 flex gap-0.5">
       {sorted.map((p) => {
-        const current = p.username.toLowerCase() === selected.toLowerCase();
+        const current = samePlayer(p.username, selected);
         return (
           <button
             key={p.username}
@@ -193,8 +203,9 @@ function PlayerRow({ players, selected, onSelect, onAdd }: {
               </span>
             </span>
             <span className={`w-full truncate text-center text-xs font-bold ${current ? "text-white" : "text-muted"}`}>
-              {p.profile?.username ?? p.username}
+              {p.profile?.username ?? nameOf(p.username)}
             </span>
+            {siteOf(p.username) === "lichess" && <span className="-mt-1.5 text-[0.625rem] font-bold leading-none text-muted">Lichess</span>}
           </button>
         );
       })}
@@ -212,13 +223,13 @@ function PlayerRow({ players, selected, onSelect, onAdd }: {
 }
 
 type Props = {
-  /** The remembered username: null while unknown, "" if there is none. */
-  player: string | null;
+  /** The remembered player: null while unknown, "" if there is none. */
+  player: PlayerId | null;
   card: PlayerCard | null;
   /** Players used before, latest first. */
   recent: PlayerCard[];
-  onPlayer: (username: string) => void;
-  onForget: (username: string) => void;
+  onPlayer: (player: PlayerId) => void;
+  onForget: (player: PlayerId) => void;
   /** Leaves the current player to enter another username. */
   onAdd: () => void;
   onProfile: () => void;
@@ -231,10 +242,11 @@ type Props = {
 };
 
 export default function GamePicker({ player, card, recent, onPlayer, onForget, onAdd, onProfile, onPick, depth, onDepth, accuracies }: Props) {
-  const [tab, setTab] = useState<"chesscom" | "pgn">("chesscom");
+  const [tab, setTab] = useState<"player" | "pgn">("player");
+  /** Where the username being typed is from. */
+  const [site, setSite] = useState<Site>("chesscom");
   const [input, setInput] = useState("");
-  const [games, setGames] = useState<GameSummary[]>([]);
-  const [months, setMonths] = useState<string[]>([]);
+  const [{ games, older }, setPage] = useState<GamePage>({ games: [], older: null });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pgn, setPgn] = useState("");
@@ -259,38 +271,28 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
   }, []);
 
   const loadPlayer = useCallback(
-    (name: string, onFound?: (name: string) => void) =>
+    (id: PlayerId, onFound?: (id: PlayerId) => void) =>
       run(async (signal) => {
-        loaded.current = name;
-        setGames([]);
-        setMonths([]);
-        const found = await fetchMonths(name, signal);
-        // Early in a month there is little to show, so reach back a little.
-        const first: GameSummary[] = [];
-        let read = 0;
-        while (read < Math.min(found.length, 3) && first.length < 10) {
-          first.push(...(await fetchGames(found[read++], name, signal)));
-        }
+        loaded.current = id;
+        setPage({ games: [], older: null });
+        const first = await fetchLatest(id, signal);
         if (signal.aborted) return;
-        setGames(first);
-        setMonths(found.slice(read));
-        onFound?.(name);
+        setPage(first);
+        onFound?.(id);
       }),
     [run]
   );
 
-  const select = (username: string) => {
+  const select = (id: PlayerId) => {
     loaded.current = ""; // always fetch: the list may be stale
     setInput("");
-    onPlayer(username);
+    onPlayer(id);
   };
 
   const loadOlder = () =>
     run(async (signal) => {
-      const older = await fetchGames(months[0], loaded.current, signal);
-      if (signal.aborted) return;
-      setGames((g) => [...g, ...older]);
-      setMonths((m) => m.slice(1));
+      const next = await older!(signal);
+      if (!signal.aborted) setPage({ games: [...games, ...next.games], older: next.older });
     });
 
   useEffect(() => {
@@ -318,14 +320,14 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
         <Segments
           label="Where the game comes from"
           options={[
-            { value: "chesscom", label: "Chess.com" },
+            { value: "player", label: "Username" },
             { value: "pgn", label: "Link or PGN" },
           ]}
           value={tab}
           onChange={setTab}
         />
       </div>
-          {tab === "chesscom" && (
+          {tab === "player" && (
             <div className="mt-4">
           {player && (
             <>
@@ -334,14 +336,32 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
             </>
           )}
           {player === "" && (
+            <>
+            <div role="radiogroup" aria-label="Site" className="mb-2 flex gap-5">
+              {(Object.keys(SITE_NAME) as Site[]).map((s) => (
+                <label key={s} className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 font-bold">
+                  <input
+                    type="radio"
+                    name="site"
+                    checked={site === s}
+                    onChange={() => {
+                      setSite(s);
+                      setError(null);
+                    }}
+                    className="h-5 w-5 accent-accent-soft"
+                  />
+                  {SITE_NAME[s]}
+                </label>
+              ))}
+            </div>
             <form
               className="flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!input.trim()) return;
-                loadPlayer(input.trim(), (name) => {
+                loadPlayer(playerId(site, input.trim()), (id) => {
                   setInput("");
-                  onPlayer(name);
+                  onPlayer(id);
                 });
               }}
             >
@@ -354,8 +374,8 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
                   setPgnError(null);
                   setTab("pgn");
                 }}
-                aria-label="Chess.com username"
-                placeholder="Chess.com username"
+                aria-label={`${SITE_NAME[site]} username`}
+                placeholder={`${SITE_NAME[site]} username`}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
@@ -366,6 +386,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
                 Continue
               </button>
             </form>
+            </>
           )}
             </div>
           )}
@@ -377,20 +398,20 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
       </section>
       <Author />
       <footer className="order-1 mt-8 text-xs leading-relaxed text-muted">
-        Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Not affiliated with Chess.com. Engine:{" "}
+        Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s and Lichess&apos;s. Not affiliated with either. Engine:{" "}
         <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
           Stockfish.js
         </a>{" "}
         (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
         JJTaynos, simone_ds and el_boss on Freesound.
         <span className="mt-3 block">
-          To see how this site is used, we record visits: IP address, country, device, the Chess.com username chosen
+          To see how this site is used, we record visits: IP address, country, device, the username chosen
           and the time. IP addresses are erased after 90 days.
         </span>
       </footer>
       </div>
 
-      {tab === "chesscom" ? (
+      {tab === "player" ? (
         <section>
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
           {player === "" && recent.length > 0 && (
@@ -405,7 +426,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
                       action="Use this profile"
                       onOpen={() => select(p.username)}
                     />
-                    <button onClick={() => onForget(p.username)} aria-label={`Remove ${p.username}`} className="icon-btn">
+                    <button onClick={() => onForget(p.username)} aria-label={`Remove ${nameOf(p.username)}`} className="icon-btn">
                       <CloseIcon className="h-5 w-5" />
                     </button>
                   </li>
@@ -442,12 +463,12 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
 
           {loading ? (
             <p role="status" className="py-6 text-center text-muted">Loading games…</p>
-          ) : player && months.length > 0 ? (
-            <button onClick={loadOlder} className="btn-quiet mt-3 w-full">Load an earlier month</button>
+          ) : player && older ? (
+            <button onClick={loadOlder} className="btn-quiet mt-3 w-full">Load earlier games</button>
           ) : (
             player !== null && !(player ? games.length : recent.length) && !error && (
               <p className="py-10 text-center text-muted">
-                {player ? `${player} has no standard games to review.` : "Enter your username once and this browser will remember it."}
+                {player ? `${nameOf(player)} has no standard games to review.` : "Enter your username once and this browser will remember it."}
               </p>
             )
           )}
@@ -462,19 +483,19 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
             }}
             rows={link ? 2 : 9}
             aria-label="Game link or PGN"
-            placeholder={"https://www.chess.com/game/live/…\n\nor\n\n1. e4 e5 2. Nf3 Nc6 …"}
+            placeholder={"https://www.chess.com/game/live/…\n\nor\n\nhttps://lichess.org/…\n\nor\n\n1. e4 e5 2. Nf3 Nc6 …"}
             spellCheck={false}
             className={`field font-mono ${link ? "resize-none" : "resize-y lg:min-h-[28rem]"}`}
           />
           {pgnError && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{pgnError}</p>}
           {link ? (
             <LinkedGame
-              key={`${link.kind}/${link.id}`}
+              key={`${link.site}/${link.kind}/${link.id}`}
               link={link}
               player={player}
               // The accuracy is kept for the game list, which is about the player in use.
-              onFound={(game, username) =>
-                onPick(game.pgn, game.color, username.toLowerCase() === player?.toLowerCase() ? game.id : null)
+              onFound={(game) =>
+                onPick(game.pgn, game.color, player && samePlayer(playerId(game.site, game.player), player) ? game.id : null)
               }
             />
           ) : (

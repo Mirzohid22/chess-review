@@ -2,10 +2,10 @@
 
 [![CI/CD](https://github.com/Mirzohid22/chess-review/actions/workflows/ci.yml/badge.svg)](https://github.com/Mirzohid22/chess-review/actions/workflows/ci.yml)
 
-Load a Chess.com game or paste a PGN and get every move graded by Stockfish: accuracy, brilliant moves and
+Load a Chess.com or Lichess game, or paste a PGN, and get every move graded by Stockfish: accuracy, brilliant moves and
 blunders, an evaluation bar, and a rating estimate. The engine runs in the visitor's browser.
 
-**Live at [chess.mirzohid.online](https://chess.mirzohid.online).** Not affiliated with Chess.com.
+**Live at [chess.mirzohid.online](https://chess.mirzohid.online).** Not affiliated with Chess.com or Lichess.
 
 ## Develop
 
@@ -21,7 +21,7 @@ npm run dev
 
 - `src/review/analysis.ts`: move grades, accuracy and comments
 - `src/review/engine.ts`: the pool of Stockfish workers
-- `src/review/chesscom.ts`: Chess.com's public API
+- `src/review/chesscom.ts`, `src/review/lichess.ts`: the two sites' public APIs
 - `scripts/build-openings.mjs`: regenerates the opening book
 
 ## Third-party assets

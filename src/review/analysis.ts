@@ -1,5 +1,6 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from "chess.js";
 import type { EngineLine, Score } from "./engine";
+import { playerId, type PlayerId, type Site } from "./players";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -16,7 +17,12 @@ export type MoveClass =
   | "miss"
   | "blunder";
 
-export type Player = { name: string; rating: string | null };
+export type Player = {
+  name: string;
+  rating: string | null;
+  /** Null unless the game is known to be from a site where this name is an account. */
+  account: PlayerId | null;
+};
 
 export type Game = {
   white: Player;
@@ -24,6 +30,7 @@ export type Game = {
   result: string;
   date: string | null;
   link: string | null;
+  site: Site | null;
   moves: Move[];
   /** positions[i] is the board before moves[i]; the last one is the final board. */
   positions: string[];
@@ -70,6 +77,13 @@ export function endOf(fen: string): Score | null {
   return position.isStalemate() || position.isInsufficientMaterial() ? { kind: "over", winner: null } : null;
 }
 
+/** The site a game was played on, from what each writes in its PGNs. */
+function source(headers: Record<string, string | null>): { site: Site | null; link: string | null } {
+  if (headers.Link?.startsWith("https://www.chess.com/")) return { site: "chesscom", link: headers.Link };
+  const lichess = headers.Site?.match(/^https:\/\/lichess\.org\/(?:game\/)?(\w{8})$/);
+  return lichess ? { site: "lichess", link: `https://lichess.org/${lichess[1]}` } : { site: null, link: null };
+}
+
 /** Throws an Error with a readable message when the PGN is unusable. */
 export function parseGame(pgn: string): Game {
   const chess = new Chess();
@@ -87,12 +101,20 @@ export function parseGame(pgn: string): Game {
   // Repetition needs the history, which a lone FEN does not carry.
   if (chess.isThreefoldRepetition()) overs[overs.length - 1] = { kind: "over", winner: null };
 
+  const { site, link } = source(headers);
+  const player = (name: string | null, rating: string | null, color: string): Player => ({
+    name: name ?? color,
+    rating,
+    // Names in a game from elsewhere could belong to anyone.
+    account: site && name && /^[\w-]{2,30}$/.test(name) && name !== "Anonymous" ? playerId(site, name) : null,
+  });
   return {
-    white: { name: known(headers.White) ?? "White", rating: known(headers.WhiteElo) },
-    black: { name: known(headers.Black) ?? "Black", rating: known(headers.BlackElo) },
+    white: player(known(headers.White), known(headers.WhiteElo), "White"),
+    black: player(known(headers.Black), known(headers.BlackElo), "Black"),
     result: headers.Result ?? "*",
     date: known(headers.Date),
-    link: headers.Link?.startsWith("https://www.chess.com/") ? headers.Link : null,
+    link,
+    site,
     moves,
     positions,
     overs,

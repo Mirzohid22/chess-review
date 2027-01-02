@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { findGame, type GameSummary } from "./chesscom";
 import type { GameLink } from "./gameLink";
+import { fetchGame } from "./lichess";
+import { nameOf, siteOf, type PlayerId } from "./players";
 
 type Props = {
   link: GameLink;
   /** The player in use, as a first guess at whose game it is. */
-  player: string | null;
+  player: PlayerId | null;
   /** Opens the game, or returns what is wrong with it. */
-  onFound: (game: GameSummary, username: string) => string | null;
+  onFound: (game: GameSummary) => string | null;
 };
 
-/** Finds a linked game. Chess.com only lists games by player, so it needs one of the two names. */
+/**
+ * Finds a linked game. Lichess looks one up by its id; Chess.com only lists games
+ * by player, so there it takes one of the two names.
+ */
 export default function LinkedGame({ link, player, onFound }: Props) {
-  const [username, setUsername] = useState(link.username ?? player ?? "");
+  const byId = link.site === "lichess";
+  const mine = player && siteOf(player) === link.site ? nameOf(player) : null;
+  const [username, setUsername] = useState(link.username ?? mine ?? "");
   const [month, setMonth] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -32,9 +39,11 @@ export default function LinkedGame({ link, player, onFound }: Props) {
     setError(null);
     setMonth("");
     try {
-      const game = await findGame(link, username.trim(), controller.signal, setMonth);
+      const game = byId
+        ? await fetchGame(link.id, link.side, mine, controller.signal)
+        : await findGame(link, username.trim(), controller.signal, setMonth);
       if (controller.signal.aborted) return;
-      setError(onFound(game, username.trim()));
+      setError(onFound(game));
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -47,9 +56,11 @@ export default function LinkedGame({ link, player, onFound }: Props) {
       className="mt-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (username.trim() && !searching) void search();
+        if ((byId || username.trim()) && !searching) void search();
       }}
     >
+      {!byId && (
+        <>
       <label htmlFor="linked-player" className="font-bold">
         Who played this game?
       </label>
@@ -69,15 +80,17 @@ export default function LinkedGame({ link, player, onFound }: Props) {
         enterKeyHint="search"
         className="field mt-2"
       />
+        </>
+      )}
       {error && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
       {searching ? (
         <div className="mt-3 flex items-center gap-3">
-          <p role="status" className="flex-1 text-muted">Looking through {month || "their games"}…</p>
+          <p role="status" className="flex-1 text-muted">{byId ? "Opening the game…" : `Looking through ${month || "their games"}…`}</p>
           <button type="button" onClick={stop} className="btn-quiet">Cancel</button>
         </div>
       ) : (
-        <button type="submit" disabled={!username.trim()} className="btn-primary mt-3 w-full">
-          Find game
+        <button type="submit" disabled={!byId && !username.trim()} className="btn-primary mt-3 w-full">
+          {byId ? "Review game" : "Find game"}
         </button>
       )}
     </form>

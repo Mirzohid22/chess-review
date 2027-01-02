@@ -6,7 +6,7 @@ const nunito = Nunito({ subsets: ["latin"] });
 
 const title = "Free Chess Game Review";
 const description =
-  "Review any Chess.com game or PGN for free: accuracy, move grades, better moves from Stockfish, and a board to try your own ideas on.";
+  "Review any Chess.com or Lichess game, or a PGN, for free: accuracy, move grades, better moves from Stockfish, and a board to try your own ideas on.";
 
 // The preview picture for shared links is opengraph-image.png in this folder.
 export const metadata: Metadata = {

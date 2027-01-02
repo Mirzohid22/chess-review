@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { RatingStats, Record as GameRecord } from "./chesscom";
 import { BackIcon, BestIcon, TimeClassIcon } from "./icons";
 import { Avatar, Flag, TitleBadge } from "./Player";
+import { nameOf, profileUrl, SITE_NAME, siteOf } from "./players";
 import ScreenHeader from "./ScreenHeader";
 import type { PlayerCard } from "./usePlayer";
 
@@ -30,12 +31,14 @@ function RecordBar({ record }: { record: GameRecord }) {
   );
 }
 
-function RatingRow({ icon, label, rating, best, record }: {
+function RatingRow({ icon, label, rating, best, record, games }: {
   icon: ReactNode;
   label: string;
   rating: number;
   best?: number | null;
   record?: GameRecord;
+  /** Shown where the results aren't known. */
+  games?: number;
 }) {
   return (
     <li className="rounded-xl bg-surface p-4">
@@ -45,6 +48,7 @@ function RatingRow({ icon, label, rating, best, record }: {
         <span className="ml-auto text-right leading-tight">
           <span className="text-xl font-black tabular-nums">{rating}</span>
           {best != null && <span className="block text-sm text-muted">Best {best}</span>}
+          {games != null && <span className="block text-sm text-muted">{number.format(games)} games</span>}
         </span>
       </div>
       {record && record.win + record.draw + record.loss > 0 && <RecordBar record={record} />}
@@ -55,9 +59,9 @@ function RatingRow({ icon, label, rating, best, record }: {
 function total(ratings: RatingStats[]): GameRecord {
   return ratings.reduce(
     (sum, { record }) => ({
-      win: sum.win + record.win,
-      draw: sum.draw + record.draw,
-      loss: sum.loss + record.loss,
+      win: sum.win + (record?.win ?? 0),
+      draw: sum.draw + (record?.draw ?? 0),
+      loss: sum.loss + (record?.loss ?? 0),
     }),
     { win: 0, draw: 0, loss: 0 }
   );
@@ -68,7 +72,8 @@ type Props = { player: string; card: PlayerCard | null; onBack: () => void; onSw
 export default function ProfileScreen({ player, card, onBack, onSwitch }: Props) {
   const profile = card?.profile;
   const stats = card?.stats;
-  const all = total(stats?.ratings ?? []);
+  const site = siteOf(player);
+  const all = stats?.total ?? total(stats?.ratings ?? []);
   const games = all.win + all.draw + all.loss;
   const facts = [
     { label: "Games", value: games > 0 ? compact.format(games) : null },
@@ -95,7 +100,7 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <TitleBadge title={profile?.title} />
-              <h2 className="truncate text-2xl font-black">{profile?.username ?? player}</h2>
+              <h2 className="truncate text-2xl font-black">{profile?.username ?? nameOf(player)}</h2>
               <Flag code={profile?.country} />
             </div>
             {profile?.name && <p className="truncate text-muted">{profile.name}</p>}
@@ -121,12 +126,12 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
 
         <div className="order-last mt-6 flex flex-col gap-2">
           <a
-            href={`https://www.chess.com/member/${encodeURIComponent(player)}`}
+            href={profileUrl(player)}
             target="_blank"
             rel="noreferrer"
             className="btn-quiet text-center"
           >
-            Open on Chess.com
+            Open on {SITE_NAME[site]}
           </a>
           <button onClick={onSwitch} className="btn-quiet">Switch profile</button>
         </div>
@@ -136,7 +141,7 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
         <h3 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0">Ratings</h3>
         {!stats ? (
           <p role="status" className="py-6 text-center text-muted">
-            Ratings will show here once Chess.com answers.
+            Ratings will show here once {SITE_NAME[site]} answers.
           </p>
         ) : stats.ratings.length === 0 && stats.puzzles === null ? (
           <p className="py-6 text-center text-muted">No rated games yet.</p>
@@ -150,12 +155,13 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
                 rating={r.rating}
                 best={r.best}
                 record={r.record}
+                games={r.games}
               />
             ))}
             {stats.puzzles !== null && (
               <RatingRow
                 icon={<BestIcon className="h-5 w-5 text-sky-300" />}
-                label="Puzzles, highest"
+                label={site === "lichess" ? "Puzzles" : "Puzzles, highest"}
                 rating={stats.puzzles}
               />
             )}

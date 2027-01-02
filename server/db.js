@@ -18,7 +18,7 @@ export function openDb(path) {
       ip TEXT,
       country TEXT,
       device TEXT NOT NULL,
-      username TEXT,             -- Chess.com account in use
+      username TEXT,             -- Account in use, with "lichess:" in front if it is there
       typed INTEGER NOT NULL,    -- 1 if they typed it, 0 if picked from the list
       referrer TEXT
     );

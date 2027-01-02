@@ -12,7 +12,8 @@ import { usePlayer } from "./usePlayer";
 type Screen = "home" | "profile" | "report" | "walk";
 type Current = { id: string | null; game: Game; side: Color };
 
-const ACCURACY_KEY = "chess-review:accuracy";
+// Version 2: accuracies from before the switch to a stricter formula don't compare.
+const ACCURACY_KEY = "chess-review:accuracy:2";
 
 function readAccuracies(): Record<string, number> {
   try {

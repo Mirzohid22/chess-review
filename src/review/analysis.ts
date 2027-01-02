@@ -36,7 +36,8 @@ export type OpeningBook = Record<string, string>;
 
 export type ReviewedMove = {
   classification: MoveClass;
-  accuracy: number;
+  /** How close it came to the best move, 0–1. */
+  quality: number;
   /** Win chance given away, in percentage points (0–100). */
   loss: number;
   bestSan: string | null;
@@ -52,7 +53,7 @@ export type Review = {
   accuracy: Record<Color, number | null>;
   /** Estimated Elo each side played at, or null when there is too little to go on. */
   performance: Record<Color, number | null>;
-  /** Average move accuracy by phase; null for a side that made no move in it. */
+  /** Accuracy by phase; null for a side that made no move in it. */
   phases: Record<Phase, Record<Color, number | null>>;
   opening: string | null;
 };
@@ -349,50 +350,54 @@ function comment(
 
 // ─── Accuracy ─────────────────────────────────────────────────────────────────
 
-/** Lichess's move accuracy curve, including its one-point benefit of the doubt. */
-const moveAccuracy = (loss: number) =>
-  clamp(103.1668 * Math.exp(-0.04354 * loss) - 3.1669 + 1, 0, 100);
+// Chess.com doesn't publish its accuracy formula, so this one is fitted to its
+// results: 352 accuracies it gave in 176 rated games, 22 from each of eight
+// rating groups from under 500 to over 2400. On games left out of the fit the two
+// differ by 3.8 points on average, with no group favoured.
 
-const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-
-function deviation(xs: number[]): number {
-  const m = mean(xs);
-  return Math.sqrt(mean(xs.map((x) => (x - m) ** 2)));
+/** Win chances for accuracy only: a little steeper, and slower to call a game decided. */
+function accuracyWin(color: Color, score: Score): number {
+  const white =
+    score.kind === "cp" ? score.value
+    : score.kind === "mate" ? (score.value > 0 ? Infinity : -Infinity)
+    : score.winner === null ? 0
+    : score.winner === "w" ? Infinity : -Infinity;
+  const mine = clamp(color === "w" ? white : -white, -2000, 2000);
+  return 100 / (1 + Math.exp(-0.0045 * mine));
 }
 
-/**
- * Lichess's game accuracy: the average of a mean weighted towards tense moments
- * and a harmonic mean, so that a few bad moves are not drowned out.
- */
-function gameAccuracy(wins: number[], accuracies: number[], colors: Color[], color: Color): number | null {
-  const size = clamp(Math.floor(accuracies.length / 10), 2, 8);
-  const mine = accuracies
-    .map((accuracy, i) => {
-      const start = clamp(i + 2 - size, 0, Math.max(0, wins.length - size));
-      return { accuracy, color: colors[i], weight: clamp(deviation(wins.slice(start, start + size)), 0.5, 12) };
-    })
-    .filter((m) => m.color === color);
-  if (mine.length === 0) return null;
-  const weighted =
-    mine.reduce((sum, m) => sum + m.accuracy * m.weight, 0) / mine.reduce((sum, m) => sum + m.weight, 0);
-  const harmonic = mine.length / mine.reduce((sum, m) => sum + 1 / Math.max(m.accuracy, 1), 0);
-  return (weighted + harmonic) / 2;
+/** How close a move came to the best one: 1 for equal, towards 0 for a disaster. */
+const moveQuality = (lost: number) => Math.exp(-0.06 * lost);
+
+/** Accuracy over some of a side's moves. Those that took no thought count half. */
+function accuracyOf(moves: ReviewedMove[]): number | null {
+  if (moves.length === 0) return null;
+  const weight = (m: ReviewedMove) => (m.classification === "book" || m.classification === "forced" ? 0.5 : 1);
+  const quality =
+    moves.reduce((sum, m) => sum + m.quality * weight(m), 0) / moves.reduce((sum, m) => sum + weight(m), 0);
+  return clamp(177.9 * quality - 73.9, 0, 100);
 }
 
 // ─── Performance ──────────────────────────────────────────────────────────────
 
 /** Fewer moves than this say nothing about strength. */
 const MIN_RATED_MOVES = 10;
+/** From here on a game counts in full; a shorter one moves the estimate less. */
+const FULL_RATED_MOVES = 20;
 
 /**
- * The Elo that this accuracy is typical of. Fitted to 112 player results from
- * rated Chess.com rapid and blitz games (ratings 100–2700, depth 14): accuracy
- * averaged 76.7 at an average rating of 1520, and the slope matches the spread
- * of accuracies to the spread of ratings. Single games are noisy (correlation
- * 0.54, typical error around 700 Elo), hence the coarse rounding.
+ * The Elo a side played at. As Chess.com describes its own: the accuracy is
+ * compared with what is usual at the player's rating, so that it averages out to
+ * that rating. Usual accuracy, and the 30 points of Elo for each point of it, come
+ * from the same games as above. Without a rating only the accuracy is left to go
+ * on, which is a much rougher guess (typically 580 off).
  */
-function performanceRating(accuracy: number): number {
-  return clamp(Math.round((1520 + (accuracy - 76.7) * 61) / 50) * 50, 100, 3000);
+function performanceRating(accuracy: number, moveCount: number, rating: number | null): number {
+  const estimate =
+    rating === null
+      ? 31 * accuracy - 850
+      : rating + 30 * (accuracy - (63.7 + 0.0077 * rating)) * Math.min(1, moveCount / FULL_RATED_MOVES);
+  return clamp(Math.round(estimate / 50) * 50, 100, 3200);
 }
 
 // ─── Phases ───────────────────────────────────────────────────────────────────
@@ -441,7 +446,9 @@ export function gradeMove(
   return {
     classification,
     loss,
-    accuracy: moveAccuracy(loss),
+    quality: isBest
+      ? 1
+      : moveQuality(Math.max(0, accuracyWin(move.color, before[0].score) - accuracyWin(move.color, after))),
     bestSan: isBest ? null : best?.san ?? null,
     comment: comment(classification, context, reply, best, opening),
   };
@@ -475,21 +482,20 @@ export function reviewGame(game: Game, lines: EngineLine[][], book: OpeningBook)
     return graded;
   });
 
-  const wins = scores.map(winPercent);
-  const accuracies = moves.map((m) => m.accuracy);
   const colors = game.moves.map((m) => m.color);
   const phaseOf = splitPhases(game.positions);
-  const phaseAccuracy = (phase: Phase, color: Color) => {
-    const mine = accuracies.filter((_, i) => phaseOf[i] === phase && colors[i] === color);
-    return mine.length > 0 ? mean(mine) : null;
-  };
+  const phaseAccuracy = (phase: Phase, color: Color) =>
+    accuracyOf(moves.filter((_, i) => phaseOf[i] === phase && colors[i] === color));
   const accuracy = {
-    w: gameAccuracy(wins, accuracies, colors, "w"),
-    b: gameAccuracy(wins, accuracies, colors, "b"),
+    w: accuracyOf(moves.filter((_, i) => colors[i] === "w")),
+    b: accuracyOf(moves.filter((_, i) => colors[i] === "b")),
   };
   const performance = (color: Color) => {
     const moveCount = colors.filter((c) => c === color).length;
-    return accuracy[color] === null || moveCount < MIN_RATED_MOVES ? null : performanceRating(accuracy[color]);
+    const rating = Number((color === "w" ? game.white : game.black).rating) || null;
+    return accuracy[color] === null || moveCount < MIN_RATED_MOVES
+      ? null
+      : performanceRating(accuracy[color], moveCount, rating);
   };
   const byPhase = (phase: Phase) => ({ w: phaseAccuracy(phase, "w"), b: phaseAccuracy(phase, "b") });
   return {

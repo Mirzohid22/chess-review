@@ -33,18 +33,22 @@ export default function TopLines({ fen, lines, note, depth, live, onLive, onPlay
   return (
     <section
       aria-label="Best lines"
-      className={`min-h-[9rem] rounded-2xl bg-surface p-1.5 short:min-h-[7rem] short:p-0.5 lg:min-h-[8rem] lg:rounded-xl ${className}`}
+      className={`min-h-[9rem] rounded-2xl bg-surface p-1.5 short:min-h-[7rem] short:p-0.5 lg:min-h-[8rem] lg:rounded-xl ${
+        live.on ? "ring-1 ring-inset ring-deep" : ""
+      } ${className}`}
     >
       {!note && (
         <div className="flex h-8 items-center gap-2 pl-2.5 pr-1 text-xs font-bold text-muted short:h-7">
-          <span className="flex-1 tabular-nums">
+          <span className={`flex-1 tabular-nums ${live.on ? "text-deep-soft" : ""}`}>
             {rows.length > 0 && `Depth ${depth}`}
             {live.failed ? " · the engine stopped" : live.on && (live.done ? " · finished" : " · looking deeper…")}
           </span>
           <button
             onClick={() => onLive(!live.on)}
             aria-pressed={live.on}
-            className={`h-7 rounded-md px-2.5 transition short:h-6 ${live.on ? "bg-accent text-white" : "bg-raised text-white hover:brightness-125"}`}
+            className={`h-7 rounded-md px-2.5 transition short:h-6 ${
+              live.on ? "bg-deep text-white hover:bg-deep-hover" : "bg-deep/25 text-deep-soft hover:bg-deep/40"
+            }`}
           >
             {live.on ? "Stop" : "Go deeper"}
           </button>

@@ -146,7 +146,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
             <div className="border-t border-line pt-3">
               {row("Game rating", (color) => tile(color, review.performance[color] ?? "–"))}
               <p className="mt-1 text-sm text-muted">
-                A rough Elo estimate from this one game. It can be off by several hundred points.
+                How strong this one game was, next to what&apos;s usual at each player&apos;s rating. A rough estimate.
               </p>
             </div>
 

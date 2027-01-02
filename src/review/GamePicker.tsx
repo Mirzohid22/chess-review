@@ -22,9 +22,9 @@ const SAMPLE_PGN = `[Event "Paris Opera"]
 // Times measured on a laptop, for a game of about 40 moves.
 const DEPTHS = [
   { value: 12, label: "Quick", note: "A first look, in a few seconds." },
-  { value: 16, label: "Standard", note: "About 15 seconds for a long game. Right for most games." },
-  { value: 20, label: "Deep", note: "Under a minute for a long game, more on phones." },
-  { value: 22, label: "Max", note: "The most thorough: 1 to 2 minutes for a long game on a laptop, several on a phone." },
+  { value: 16, label: "Standard", color: "bg-accent", note: "About 15 seconds for a long game. Right for most games." },
+  { value: 20, label: "Deep", color: "bg-[#3a6cb0]", note: "Under a minute for a long game, more on phones." },
+  { value: 22, label: "Max", color: "bg-deep", note: "The most thorough: 1 to 2 minutes for a long game on a laptop, several on a phone." },
 ];
 
 const OUTCOMES = {
@@ -37,7 +37,8 @@ function Segments<T extends string | number>({
   label, options, value, onChange,
 }: {
   label: string;
-  options: { value: T; label: string }[];
+  /** `color` is for the option while it is chosen. */
+  options: { value: T; label: string; color?: string }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -49,7 +50,7 @@ function Segments<T extends string | number>({
           onClick={() => onChange(option.value)}
           aria-pressed={value === option.value}
           className={`min-h-[2.5rem] flex-1 rounded-lg text-sm font-bold transition ${
-            value === option.value ? "bg-raised text-white" : "text-muted hover:text-white"
+            value === option.value ? `${option.color ?? "bg-raised"} text-white` : "text-muted hover:text-white"
           }`}
         >
           {option.label}

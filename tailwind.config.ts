@@ -16,6 +16,8 @@ const config: Config = {
         raised: "#343b43",
         line: "#3a424b",
         muted: "#a7b0ba",
+        // Anything that makes the engine look further.
+        deep: { DEFAULT: "#6a55c9", hover: "#7a66d8", soft: "#b9adf7" },
         accent: { DEFAULT: "#24845a", hover: "#2b9667", soft: "#5fc795" },
       },
     },

@@ -62,6 +62,13 @@ export type Review = {
 const known = (value: string | null | undefined) =>
   value && !/^[?.\-*]+$/.test(value) ? value : null;
 
+/** The result where the rules end the game at this position, else null. */
+export function endOf(fen: string): Score | null {
+  const position = new Chess(fen);
+  if (position.isCheckmate()) return { kind: "over", winner: position.turn() === "w" ? "b" : "w" };
+  return position.isStalemate() || position.isInsufficientMaterial() ? { kind: "over", winner: null } : null;
+}
+
 /** Throws an Error with a readable message when the PGN is unusable. */
 export function parseGame(pgn: string): Game {
   const chess = new Chess();
@@ -75,15 +82,7 @@ export function parseGame(pgn: string): Game {
 
   const headers = chess.getHeaders();
   const positions = [moves[0].before, ...moves.map((m) => m.after)];
-  const overs = positions.map((fen): Score | null => {
-    const position = new Chess(fen);
-    if (position.isCheckmate()) {
-      return { kind: "over", winner: position.turn() === "w" ? "b" : "w" };
-    }
-    return position.isStalemate() || position.isInsufficientMaterial()
-      ? { kind: "over", winner: null }
-      : null;
-  });
+  const overs = positions.map(endOf);
   // Repetition needs the history, which a lone FEN does not carry.
   if (chess.isThreefoldRepetition()) overs[overs.length - 1] = { kind: "over", winner: null };
 
@@ -170,7 +169,7 @@ function pieceLeftEnPrise(move: Move) {
 
 const parseUci = (uci: string) => ({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
 
-function playUci(fen: string, uci: string | undefined): Move | null {
+export function playUci(fen: string, uci: string | undefined): Move | null {
   if (!uci) return null;
   try {
     return new Chess(fen).move(parseUci(uci));
@@ -405,6 +404,38 @@ function splitPhases(positions: string[]): Phase[] {
 
 // ─── Review ───────────────────────────────────────────────────────────────────
 
+type Grading = {
+  before: EngineLine[];
+  after: Score;
+  /** The engine's answer to the move. */
+  reply?: EngineLine;
+  /** Win chance the opponent gave away just before. */
+  opponentLoss?: number;
+  inBook?: boolean;
+  opening?: string | null;
+};
+
+/** Grades one move from the engine's view of the positions around it. */
+export function gradeMove(
+  move: Move,
+  { before, after, reply, opponentLoss = 0, inBook = false, opening = null }: Grading
+): ReviewedMove {
+  const mates = after.kind === "over" && after.winner === move.color;
+  const isBest = before[0].pv[0] === move.lan || mates;
+  const loss = isBest ? 0 : Math.max(0, winFor(move.color, before[0].score) - winFor(move.color, after));
+  const legalMoves = new Chess(move.before).moves().length;
+  const context: Context = { move, before, after, loss, isBest, legalMoves, inBook, opponentLoss };
+  const classification = classify(context);
+  const best = playUci(move.before, before[0].pv[0]);
+  return {
+    classification,
+    loss,
+    accuracy: moveAccuracy(loss),
+    bestSan: isBest ? null : best?.san ?? null,
+    comment: comment(classification, context, reply, best, opening),
+  };
+}
+
 /** `lines[i]` is the engine's view of `game.positions[i]` (empty if game over). */
 export function reviewGame(game: Game, lines: EngineLine[][], book: OpeningBook): Review {
   const scores = game.positions.map((_, i): Score => {
@@ -418,38 +449,19 @@ export function reviewGame(game: Game, lines: EngineLine[][], book: OpeningBook)
   let opponentLoss = 0;
 
   const moves = game.moves.map((move, i): ReviewedMove => {
-    const before = lines[i];
-    const after = scores[i + 1];
-    const isBest = before[0].pv[0] === move.lan;
-    const mates = after.kind === "over" && after.winner === move.color;
-    const loss =
-      isBest || mates ? 0 : Math.max(0, winFor(move.color, scores[i]) - winFor(move.color, after));
-
     const entry = book[positionKey(move.after)];
     inBook = inBook && entry !== undefined;
     if (inBook && entry) opening = entry;
-
-    const context: Context = {
-      move,
-      before,
-      after,
-      loss,
-      isBest: isBest || mates,
-      legalMoves: new Chess(move.before).moves().length,
-      inBook,
+    const graded = gradeMove(move, {
+      before: lines[i],
+      after: scores[i + 1],
+      reply: lines[i + 1]?.[0],
       opponentLoss,
-    };
-    const classification = classify(context);
-    const best = playUci(move.before, before[0].pv[0]);
-    opponentLoss = loss;
-
-    return {
-      classification,
-      loss,
-      accuracy: moveAccuracy(loss),
-      bestSan: context.isBest ? null : best?.san ?? null,
-      comment: comment(classification, context, lines[i + 1]?.[0], best, opening),
-    };
+      inBook,
+      opening,
+    });
+    opponentLoss = graded.loss;
+    return graded;
   });
 
   const wins = scores.map(winPercent);

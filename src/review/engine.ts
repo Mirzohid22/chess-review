@@ -34,7 +34,19 @@ export function parseInfo(
   };
 }
 
-function startWorker(): { ready: Promise<void>; analyse: (fen: string, depth: number) => Promise<EngineLine[]>; stop: () => void } {
+/** Shallower results than this swing too much to be worth showing. */
+const FIRST_SHOWN_DEPTH = 8;
+
+type EngineWorker = {
+  ready: Promise<void>;
+  /** One at a time. `onUpdate` gets the results so far as the search deepens. */
+  analyse: (fen: string, depth: number, onUpdate?: (lines: EngineLine[]) => void) => Promise<EngineLine[]>;
+  /** Ends the current search early; it still resolves with what it has. */
+  interrupt: () => void;
+  stop: () => void;
+};
+
+export function startWorker(): EngineWorker {
   const worker = new Worker(ENGINE_URL);
   let onText: (text: string) => void = () => {};
   let fail: (error: Error) => void = () => {};
@@ -63,15 +75,17 @@ function startWorker(): { ready: Promise<void>; analyse: (fen: string, depth: nu
     worker.postMessage("isready");
   });
 
-  const analyse = (fen: string, depth: number) =>
+  const analyse: EngineWorker["analyse"] = (fen, depth, onUpdate) =>
     new Promise<EngineLine[]>((resolve, reject) => {
       const turn = fen.split(" ")[1] as Color;
       const lines: EngineLine[] = [];
       fail = reject;
       onText = (text) => {
         const info = parseInfo(text, turn);
-        if (info) lines[info.rank - 1] = info.line;
-        else if (text.startsWith("bestmove")) resolve(lines.filter(Boolean));
+        if (info) {
+          lines[info.rank - 1] = info.line;
+          if (onUpdate && Number(text.match(/ depth (\d+)/)?.[1]) >= FIRST_SHOWN_DEPTH) onUpdate(lines.filter(Boolean));
+        } else if (text.startsWith("bestmove")) resolve(lines.filter(Boolean));
       };
       // Forget earlier positions. Which worker saw what depends on timing, and
       // would otherwise give the same game slightly different grades each time.
@@ -80,7 +94,7 @@ function startWorker(): { ready: Promise<void>; analyse: (fen: string, depth: nu
       worker.postMessage(`go depth ${depth}`);
     });
 
-  return { ready, analyse, stop: () => worker.terminate() };
+  return { ready, analyse, interrupt: () => worker.postMessage("stop"), stop: () => worker.terminate() };
 }
 
 /**

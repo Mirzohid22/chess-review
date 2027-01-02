@@ -40,7 +40,17 @@ export default function GameReview({ game, depth, side, walking, onWalk, onBack,
 
   if (!review) return <Analysing game={game} side={side} analysis={analysis} onExit={onBack} />;
   if (walking) {
-    return <Walkthrough game={game} review={review} lines={lines} side={side} startPly={startPly} onBack={onBack} />;
+    return (
+      <Walkthrough
+        game={game}
+        review={review}
+        lines={lines}
+        depth={depth}
+        side={side}
+        startPly={startPly}
+        onBack={onBack}
+      />
+    );
   }
   return (
     <Report

@@ -6,8 +6,9 @@ import { parseGame, type Game } from "./analysis";
 import GamePicker from "./GamePicker";
 import GameReview from "./GameReview";
 import { applyLanguage, readLanguage, saveLanguage, t, type Language } from "./i18n";
+import { PreferencesContext } from "./preferences";
 import ProfileScreen from "./ProfileScreen";
-import { PREFERS_LIGHT, readTheme, showTheme } from "./theme";
+import { allowFades, PREFERS_LIGHT, readTheme, saveTheme, showTheme, type Theme } from "./theme";
 import { trackVisit } from "./track";
 import { usePlayer } from "./usePlayer";
 
@@ -33,6 +34,7 @@ export default function ChessReview() {
   const { player, card, recent, choose, leave, forget } = usePlayer();
   const homeScroll = useRef(0);
   const [language, setLanguage] = useState<Language>("en");
+  const [theme, setTheme] = useState<Theme>("system");
 
   // The page is built in English; this turns it into the saved language before it is seen.
   useLayoutEffect(() => {
@@ -40,6 +42,8 @@ export default function ChessReview() {
     applyLanguage(saved);
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLanguage(saved);
+    setTheme(readTheme());
+    allowFades();
   }, []);
   useLayoutEffect(() => {
     if (language === readLanguage()) delete document.documentElement.dataset.waiting;
@@ -104,8 +108,22 @@ export default function ChessReview() {
 
   const inGame = (screen === "report" || screen === "walk") && current !== null;
   const inProfile = screen === "profile" && !!player;
+  const preferences = {
+    language,
+    setLanguage: (next: Language) => {
+      saveLanguage(next);
+      applyLanguage(next);
+      setLanguage(next);
+    },
+    theme,
+    setTheme: (next: Theme) => {
+      saveTheme(next);
+      showTheme(next);
+      setTheme(next);
+    },
+  };
   return (
-    <>
+    <PreferencesContext value={preferences}>
       {/* Kept mounted so going back returns to the same list of games. */}
       <div hidden={inGame || inProfile}>
         <GamePicker
@@ -120,12 +138,6 @@ export default function ChessReview() {
           depth={depth}
           onDepth={setDepth}
           accuracies={accuracies}
-          language={language}
-          onLanguage={(next) => {
-            saveLanguage(next);
-            applyLanguage(next);
-            setLanguage(next);
-          }}
         />
       </div>
       {inProfile && (
@@ -150,6 +162,6 @@ export default function ChessReview() {
           onAccuracy={saveAccuracy}
         />
       )}
-    </>
+    </PreferencesContext>
   );
 }

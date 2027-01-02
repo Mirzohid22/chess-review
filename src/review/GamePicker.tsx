@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Author from "./Author";
 import type { GameSummary } from "./chesscom";
 import { readGameLink } from "./gameLink";
-import { shortDate, t, timeClassName, type Language, type Text } from "./i18n";
+import { shortDate, t, timeClassName, type Text } from "./i18n";
 import { AddIcon, BestIcon, CloseIcon, RightIcon, SettingsIcon, TimeClassIcon } from "./icons";
 import LinkedGame from "./LinkedGame";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
 import {
   fetchLatest, nameOf, playerId, samePlayer, SITE_NAME, siteOf, type GamePage, type PlayerId, type Site,
 } from "./players";
+import QuickSettings from "./QuickSettings";
 import Segments from "./Segments";
 import Settings from "./Settings";
 import type { PlayerCard } from "./usePlayer";
@@ -216,11 +217,9 @@ type Props = {
   onDepth: (depth: number) => void;
   /** The player's accuracy in games already reviewed here, by game id. */
   accuracies: Record<string, number>;
-  language: Language;
-  onLanguage: (language: Language) => void;
 };
 
-export default function GamePicker({ player, card, recent, onPlayer, onForget, onAdd, onProfile, onPick, depth, onDepth, accuracies, language, onLanguage }: Props) {
+export default function GamePicker({ player, card, recent, onPlayer, onForget, onAdd, onProfile, onPick, depth, onDepth, accuracies }: Props) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<"player" | "pgn">("player");
   /** Where the username being typed is from. */
@@ -283,14 +282,23 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
   useEffect(() => () => request.current?.abort(), []);
 
   return (
-    // On phones everything is one column, with the settings below the games.
-    <main className="mx-auto flex max-w-lg flex-col px-4 pb-8 pt-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-8 lg:pt-10">
-      <div className="no-scrollbar contents lg:sticky lg:top-0 lg:-mx-3 lg:-mt-10 lg:block lg:max-h-dvh lg:overflow-y-auto lg:px-3 lg:py-10">
+    <>
+    <header className="sticky top-0 z-30 hidden bg-canvas/95 backdrop-blur lg:block">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-5 px-8">
+        <h1 className="text-2xl font-black">{t("Game Review")}</h1>
+        <p className="flex-1 text-sm text-muted">{t("Every move graded by Stockfish, right in your browser.")}</p>
+        <QuickSettings />
+      </div>
+    </header>
+    {/* On phones everything is one column, with the settings below the games. */}
+    <main className="mx-auto flex max-w-lg flex-col px-4 pb-8 pt-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-8 lg:pt-4">
+      <div className="no-scrollbar contents lg:sticky lg:top-16 lg:-mx-3 lg:-mt-4 lg:block lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto lg:px-3 lg:pb-10 lg:pt-4">
         <div>
+      <div className="lg:hidden">
       <div className="flex items-center">
         <h1 className="flex-1 text-3xl font-black">{t("Game Review")}</h1>
         {/* On phones the contact details are below a long list of games. */}
-        <a href="#contact" className="p-2 text-sm font-bold text-muted hover:text-ink lg:hidden">
+        <a href="#contact" className="p-2 text-sm font-bold text-muted hover:text-ink">
           {t("Contact")}
         </a>
         <button
@@ -304,9 +312,10 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
         </button>
       </div>
       <p className="mt-1 text-muted">{t("Every move graded by Stockfish, right in your browser.")}</p>
-      {settingsOpen && <Settings language={language} onLanguage={onLanguage} />}
+      {settingsOpen && <Settings />}
+      </div>
 
-      <div className="mt-5">
+      <div className="mt-5 lg:mt-0">
         <Segments
           label={t("Where the game comes from")}
           options={[
@@ -508,5 +517,6 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
         </section>
       )}
     </main>
+    </>
   );
 }

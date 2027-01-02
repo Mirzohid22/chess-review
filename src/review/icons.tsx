@@ -30,6 +30,9 @@ export const FlipIcon = (p: Props) => <Icon {...p}><path d="M7 4v15M3.5 15.5L7 1
 export const SoundOnIcon = (p: Props) => <Icon {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></Icon>;
 export const SoundOffIcon = (p: Props) => <Icon {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></Icon>;
 export const SettingsIcon = (p: Props) => <Icon {...p}><path d="M4 7h7M17 7h3M4 17h3M13 17h7" /><circle cx="14" cy="7" r="2.5" /><circle cx="10" cy="17" r="2.5" /></Icon>;
+export const DeviceIcon = (p: Props) => <Icon {...p}><path d="M3.5 5h17v11h-17zM9 20h6M12 16v4" /></Icon>;
+export const SunIcon = (p: Props) => <Icon {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></Icon>;
+export const MoonIcon = (p: Props) => <Icon {...p}><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" /></Icon>;
 export const RetryIcon = (p: Props) => <Icon {...p}><path d="M4 5v5h5M4.5 10a8 8 0 1 1-.5 4" /></Icon>;
 export const BestIcon = (p: Props) => (
   <Icon {...p}><path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.7L7 19l1.1-5.5L4 9.7 9.6 9z" /></Icon>

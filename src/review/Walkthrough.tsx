@@ -219,7 +219,7 @@ export default function Walkthrough({
     badge = grade?.classification ?? null;
     title = grade ? t(CLASS_STYLE[grade.classification].verdict, { move: ownMove.san }) : ownMove.san;
     text = grade
-      ? `${grade.comment}${grade.bestSan ? bestWas(grade.bestSan, grade.classification) : ""}${ownBest ? ` ${t("Best reply: {move}.", { move: ownBest.san })}` : ""}`
+      ? `${grade.comment()}${grade.bestSan ? bestWas(grade.bestSan, grade.classification) : ""}${ownBest ? ` ${t("Best reply: {move}.", { move: ownBest.san })}` : ""}`
       : failed
         ? t("The engine stopped, so this move can't be graded. Reload the page to try again.")
         : t("Checking your move…");
@@ -244,7 +244,7 @@ export default function Walkthrough({
     badge = graded?.classification ?? null;
     title = move && graded ? t(CLASS_STYLE[graded.classification].verdict, { move: move.san }) : t("Starting position");
     text = graded
-      ? `${graded.comment}${bestMove && graded.classification !== "book" ? bestWas(bestMove.san, graded.classification) : ""}`
+      ? `${graded.comment()}${bestMove && graded.classification !== "book" ? bestWas(bestMove.san, graded.classification) : ""}`
       : t("Tap Next to step through the game, or move a piece to try your own idea.");
   }
 

@@ -23,7 +23,13 @@ export function saveTheme(theme: Theme) {
   }
 }
 
+/** Lets buttons and cards fade again; see "data-still" in globals.css. */
+export const allowFades = () => setTimeout(() => delete document.documentElement.dataset.still, 50);
+
 export function showTheme(theme: Theme) {
+  // Everything changes at once, rather than some things fading behind the rest.
+  document.documentElement.dataset.still = "";
+  allowFades();
   const shown = theme !== "system" ? theme : matchMedia(PREFERS_LIGHT).matches ? "light" : "dark";
   document.documentElement.dataset.theme = shown;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", CANVAS[shown]);
@@ -42,6 +48,7 @@ export const FIRST_PAINT = `(function () {
   } catch (e) {}
   if (theme !== "light" && theme !== "dark") theme = matchMedia("${PREFERS_LIGHT}").matches ? "light" : "dark";
   root.dataset.theme = theme;
+  root.dataset.still = "";
   var bar = document.querySelector('meta[name="theme-color"]');
   if (bar) bar.content = theme === "light" ? "${CANVAS.light}" : "${CANVAS.dark}";
   if (lang === "uz") { root.lang = "uz"; root.dataset.waiting = ""; }

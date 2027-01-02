@@ -39,6 +39,11 @@
   --hover: 0.95;
 }
 
+/* While the page starts or changes theme. */
+[data-still] * {
+  transition: none !important;
+}
+
 /* Waiting to be translated. Shows after 3 seconds whatever happens. */
 [data-waiting] body {
   animation: appear 0s 3s both;

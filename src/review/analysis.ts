@@ -49,7 +49,8 @@ export type ReviewedMove = {
   /** Win chance given away, in percentage points (0–100). */
   loss: number;
   bestSan: string | null;
-  comment: string;
+  /** A function, so that it can be asked for in another language later. */
+  comment: () => string;
 };
 
 export const PHASES = ["opening", "middlegame", "endgame"] as const;
@@ -473,7 +474,7 @@ export function gradeMove(
       ? 1
       : moveQuality(Math.max(0, accuracyWin(move.color, before[0].score) - accuracyWin(move.color, after))),
     bestSan: isBest ? null : best?.san ?? null,
-    comment: comment(classification, context, reply, best, opening),
+    comment: () => comment(classification, context, reply, best, opening),
   };
 }
 

@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { t, type Language } from "./i18n";
+import { usePreferences } from "./preferences";
 import Segments from "./Segments";
-import { readTheme, saveTheme, showTheme, type Theme } from "./theme";
+import type { Theme } from "./theme";
 
 // Each in its own language, for those who can't read the current one.
 const LANGUAGES: { value: Language; label: string }[] = [
@@ -9,15 +9,14 @@ const LANGUAGES: { value: Language; label: string }[] = [
   { value: "uz", label: "O'zbekcha" },
 ];
 
-type Props = { language: Language; onLanguage: (language: Language) => void };
-
-export default function Settings({ language, onLanguage }: Props) {
-  const [theme, setTheme] = useState(readTheme);
+/** Language and theme on phones. Wider screens have QuickSettings in the top bar. */
+export default function Settings() {
+  const { language, setLanguage, theme, setTheme } = usePreferences();
   return (
     <section id="settings" aria-label={t("Settings")} className="mt-4 space-y-4 rounded-2xl border border-line p-4">
       <div>
         <h2 className="pb-2 text-sm font-bold text-muted">{t("Language")}</h2>
-        <Segments label={t("Language")} options={LANGUAGES} value={language} onChange={onLanguage} />
+        <Segments label={t("Language")} options={LANGUAGES} value={language} onChange={setLanguage} />
       </div>
       <div>
         <h2 className="pb-2 text-sm font-bold text-muted">{t("Theme")}</h2>
@@ -29,11 +28,7 @@ export default function Settings({ language, onLanguage }: Props) {
             { value: "dark", label: t("Dark") },
           ]}
           value={theme}
-          onChange={(next) => {
-            saveTheme(next);
-            showTheme(next);
-            setTheme(next);
-          }}
+          onChange={setTheme}
         />
       </div>
     </section>

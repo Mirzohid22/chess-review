@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
+import { t } from "./i18n";
 
 type Props = { title?: string; back: ReactNode; children?: ReactNode };
 
 /** Top bar of the in-game screens: one way back, a title, optional actions. */
-export default function ScreenHeader({ title = "Game Review", back, children }: Props) {
+export default function ScreenHeader({ title = t("Game Review"), back, children }: Props) {
   return (
     <header className="game-width sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center bg-canvas/95 px-2 py-1.5 backdrop-blur">
       <div className="flex">{back}</div>

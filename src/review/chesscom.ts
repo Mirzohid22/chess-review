@@ -2,6 +2,7 @@
 // calls it directly: https://www.chess.com/news/view/published-data-api
 
 import type { GameLink } from "./gameLink";
+import { monthAndYear, t } from "./i18n";
 import type { GamePage, Site } from "./players";
 
 const API = "https://api.chess.com/pub/player";
@@ -42,10 +43,10 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
     res = await fetch(url, { signal });
   } catch (error) {
     if (signal.aborted) throw error;
-    throw new Error("Could not reach Chess.com. Check your connection, or paste a PGN instead.");
+    throw new Error(t("Could not reach {site}. Check your connection, or paste a PGN instead.", { site: "Chess.com" }));
   }
-  if (res.status === 404) throw new Error("No Chess.com player has that username.");
-  if (!res.ok) throw new Error(`Chess.com answered with an error (${res.status}). Try again in a minute.`);
+  if (res.status === 404) throw new Error(t("No {site} player has that username.", { site: "Chess.com" }));
+  if (!res.ok) throw new Error(t("{site} answered with an error ({status}). Try again in a minute.", { site: "Chess.com", status: res.status }));
   return res.json();
 }
 
@@ -114,15 +115,17 @@ export async function findGame(
 ): Promise<GameSummary> {
   for (const monthUrl of await fetchMonths(username, signal)) {
     const [year, month] = monthUrl.split("/").slice(-2).map(Number);
-    onMonth(new Date(year, month - 1).toLocaleDateString("en", { month: "long", year: "numeric" }));
+    onMonth(monthAndYear(new Date(year, month - 1)));
     const { games } = await getJson<{ games: ApiGame[] }>(monthUrl, signal);
     const game = games.find((g) => g.url.endsWith(`/${link.id}`) && (!link.kind || g.url.includes(`/${link.kind}/`)));
     if (!game) continue;
-    if (!isReviewable(game)) throw new Error("Only standard chess games with moves can be reviewed, and this one isn't.");
+    if (!isReviewable(game)) throw new Error(t("Only standard chess games with moves can be reviewed, and this one isn't."));
     return summarise(game, username);
   }
   throw new Error(
-    `That game isn't among ${username}'s finished games. Check the username. A game that just ended can take up to 12 hours to appear.`
+    t("That game isn't among {name}'s finished games. Check the username. A game that just ended can take up to 12 hours to appear.", {
+      name: username,
+    })
   );
 }
 

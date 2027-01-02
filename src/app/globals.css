@@ -2,8 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
-html {
+/* The colors that differ between the themes. layout.tsx sets data-theme. */
+:root {
   color-scheme: dark;
+  --canvas: 27 31 35;
+  --surface: 38 43 49;
+  --raised: 52 59 67;
+  --line: 58 66 75;
+  --muted: 167 176 186;
+  --ink: 255 255 255;
+  --accent-soft: 95 199 149;
+  --deep-soft: 185 173 247;
+  /* Outlines white areas where the page is nearly white too. */
+  --edge: transparent;
+  --taken-white: #fff;
+  --taken-black: #8593a1;
+  /* How much of a move grade's color its numbers keep; the rest is black. */
+  --grade: 100%;
+  --hover: 1.1;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: 238 241 244;
+  --surface: 255 255 255;
+  --raised: 217 224 231;
+  --line: 203 212 220;
+  --muted: 82 93 104;
+  --ink: 27 31 35;
+  --accent-soft: 27 115 80;
+  --deep-soft: 87 65 184;
+  --edge: #cbd4dc;
+  --taken-white: #9fabb7;
+  --taken-black: #39424b;
+  --grade: 65%;
+  --hover: 0.95;
+}
+
+/* Waiting to be translated. Shows after 3 seconds whatever happens. */
+[data-waiting] body {
+  animation: appear 0s 3s both;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
 }
 
 body {
@@ -44,13 +88,21 @@ button {
     @apply rounded-xl bg-accent px-5 py-3.5 text-lg font-extrabold text-white transition hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40;
   }
   .btn-quiet {
-    @apply rounded-xl bg-raised px-4 py-3 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.98] disabled:opacity-40;
+    @apply rounded-xl bg-raised px-4 py-3 text-sm font-bold text-ink transition hover:brightness-[var(--hover)] active:scale-[0.98] disabled:opacity-40;
   }
   .icon-btn {
-    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-raised hover:text-white disabled:opacity-30;
+    @apply flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-raised hover:text-ink disabled:opacity-30;
   }
   .field {
-    @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-white placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft;
+    @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-accent-soft;
+  }
+  /* White in both themes: what belongs to White, and comments. */
+  .paper {
+    @apply bg-white text-slate-800;
+    box-shadow: 0 0 0 1px var(--edge);
+  }
+  .problem {
+    @apply rounded-xl bg-red-500/15 px-4 py-3 text-red-900 dark:text-red-200;
   }
   .safe-bottom {
     padding-bottom: max(0.75rem, env(safe-area-inset-bottom));

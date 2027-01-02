@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { reviewGame, type Game, type OpeningBook, type Review } from "./analysis";
 import { analysePositions, type EngineLine } from "./engine";
+import { t } from "./i18n";
 
 // A missing book only costs the "Book" labels, so it must not fail the review.
 async function loadBook(): Promise<OpeningBook> {
@@ -58,7 +59,7 @@ export function useAnalysis(game: Game, depth: number): Analysis {
         if (!signal.aborted) setReview(reviewGame(game, results, book));
       })
       .catch((e) => {
-        if (!signal.aborted) setError(e instanceof Error ? e.message : "The analysis failed.");
+        if (!signal.aborted) setError(e instanceof Error ? e.message : t("The analysis failed."));
       });
     return () => controller.abort();
   }, [game, depth, attempt]);

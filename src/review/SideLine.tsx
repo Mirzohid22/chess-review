@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ReviewedMove } from "./analysis";
+import { t } from "./i18n";
 import { CloseIcon } from "./icons";
 import MoveBadge, { CLASS_STYLE } from "./MoveBadge";
 import { repliesTo, type SideMove } from "./sideLines";
@@ -38,9 +39,9 @@ export default function SideLine({ start, ...shared }: Props) {
         <button
           onClick={() => onSelect(node)}
           aria-current={current === id ? "step" : undefined}
-          aria-label={`Your move ${move.san}${grade ? `, ${CLASS_STYLE[grade.classification].label}` : ""}`}
+          aria-label={`${t("Your move {move}", { move: move.san })}${grade ? `, ${t(CLASS_STYLE[grade.classification].label)}` : ""}`}
           className={`flex min-h-[2.75rem] items-center gap-1 rounded-lg px-1.5 text-sm font-bold lg:min-h-[1.75rem] ${
-            current === id ? "bg-raised text-white" : "text-muted hover:bg-raised/60"
+            current === id ? "bg-raised text-ink" : "text-muted hover:bg-raised/60"
           }`}
         >
           {grade ? (
@@ -68,14 +69,14 @@ export default function SideLine({ start, ...shared }: Props) {
   return (
     <div
       role="group"
-      aria-label={`Your line from ${start.move.san}`}
+      aria-label={t("Your line from {move}", { move: start.move.san })}
       className="mx-1 flex shrink-0 items-center rounded-lg border-l-2 border-accent-soft/60 bg-raised/30 pl-1 lg:col-span-3 lg:mx-0 lg:my-1 lg:w-full lg:shrink lg:items-start"
     >
       <div className="flex items-center lg:min-w-0 lg:flex-1 lg:flex-wrap">{items}</div>
       <button
         onClick={() => onRemove(start)}
-        aria-label={`Remove your line from ${start.move.san}`}
-        className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg text-muted/70 hover:bg-raised hover:text-white lg:h-7 lg:w-7"
+        aria-label={t("Remove your line from {move}", { move: start.move.san })}
+        className="flex h-11 w-8 shrink-0 items-center justify-center rounded-lg text-muted/70 hover:bg-raised hover:text-ink lg:h-7 lg:w-7"
       >
         <CloseIcon className="h-3.5 w-3.5" />
       </button>

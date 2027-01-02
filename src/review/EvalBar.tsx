@@ -1,5 +1,6 @@
 import { winPercent } from "./analysis";
 import type { Score } from "./engine";
+import { t } from "./i18n";
 
 /** Short form for the bar: "4.3", "M3" or the result. The side it sits on says who is ahead. */
 function barText(score: Score): string {
@@ -28,9 +29,13 @@ export default function EvalBar({ score, flipped, horizontal = false, className 
     <div
       role="img"
       aria-label={
-        text ? `Evaluation ${text}${white === 50 ? "" : `, ${whiteAhead ? "White" : "Black"} is ahead`}` : "Not evaluated yet"
+        !text
+          ? t("Not evaluated yet")
+          : white === 50
+            ? t("Evaluation {score}", { score: text })
+            : t("Evaluation {score}, {side} is ahead", { score: text, side: whiteAhead ? t("White") : t("Black") })
       }
-      className={`relative flex shrink-0 overflow-hidden rounded-md bg-[#454e58] ${direction} ${
+      className={`relative flex shrink-0 overflow-hidden rounded-md bg-[#454e58] shadow-[0_0_0_1px_var(--edge)] ${direction} ${
         horizontal ? "h-6 w-full" : "w-7"
       } ${className}`}
     >

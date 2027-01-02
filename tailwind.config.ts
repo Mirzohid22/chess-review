@@ -1,6 +1,10 @@
 import type { Config } from "tailwindcss";
 
+/** A color set per theme in globals.css. */
+const themed = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 const config: Config = {
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -11,14 +15,17 @@ const config: Config = {
         tall: { raw: "(min-height: 790px) and (max-aspect-ratio: 47/100)" },
       },
       colors: {
-        canvas: "#1b1f23",
-        surface: "#262b31",
-        raised: "#343b43",
-        line: "#3a424b",
-        muted: "#a7b0ba",
+        canvas: themed("canvas"),
+        surface: themed("surface"),
+        raised: themed("raised"),
+        line: themed("line"),
+        muted: themed("muted"),
+        ink: themed("ink"),
+        // Black's side of things, which is dark in either theme.
+        black: { DEFAULT: "#000", side: "#343b43" },
         // Anything that makes the engine look further.
-        deep: { DEFAULT: "#6a55c9", hover: "#7a66d8", soft: "#b9adf7" },
-        accent: { DEFAULT: "#24845a", hover: "#2b9667", soft: "#5fc795" },
+        deep: { DEFAULT: "#6a55c9", hover: "#7a66d8", soft: themed("deep-soft") },
+        accent: { DEFAULT: "#24845a", hover: "#2b9667", soft: themed("accent-soft") },
       },
     },
   },

@@ -22,6 +22,8 @@ npm run dev
 - `src/review/analysis.ts`: move grades, accuracy and comments
 - `src/review/engine.ts`: the pool of Stockfish workers
 - `src/review/chesscom.ts`, `src/review/lichess.ts`: the two sites' public APIs
+- `src/review/uz.ts`: every text in English and Uzbek; `i18n.ts` picks the language
+- `src/review/theme.ts`, `src/app/globals.css`: the light and dark themes
 - `scripts/build-openings.mjs`: regenerates the opening book
 
 ## Third-party assets

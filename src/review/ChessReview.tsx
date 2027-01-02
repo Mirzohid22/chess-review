@@ -5,7 +5,9 @@ import type { Color } from "chess.js";
 import { parseGame, type Game } from "./analysis";
 import GamePicker from "./GamePicker";
 import GameReview from "./GameReview";
+import { applyLanguage, readLanguage, saveLanguage, t, type Language } from "./i18n";
 import ProfileScreen from "./ProfileScreen";
+import { PREFERS_LIGHT, readTheme, showTheme } from "./theme";
 import { trackVisit } from "./track";
 import { usePlayer } from "./usePlayer";
 
@@ -30,6 +32,26 @@ export default function ChessReview() {
   const [accuracies, setAccuracies] = useState<Record<string, number>>({});
   const { player, card, recent, choose, leave, forget } = usePlayer();
   const homeScroll = useRef(0);
+  const [language, setLanguage] = useState<Language>("en");
+
+  // The page is built in English; this turns it into the saved language before it is seen.
+  useLayoutEffect(() => {
+    const saved = readLanguage();
+    applyLanguage(saved);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLanguage(saved);
+  }, []);
+  useLayoutEffect(() => {
+    if (language === readLanguage()) delete document.documentElement.dataset.waiting;
+  }, [language]);
+
+  // Follow the device while it goes from day to night.
+  useEffect(() => {
+    const device = matchMedia(PREFERS_LIGHT);
+    const follow = () => showTheme(readTheme());
+    device.addEventListener("change", follow);
+    return () => device.removeEventListener("change", follow);
+  }, []);
 
   useEffect(trackVisit, []);
 
@@ -63,7 +85,7 @@ export default function ChessReview() {
       show("report");
       return null;
     } catch (e) {
-      return e instanceof Error ? e.message : "That game could not be opened.";
+      return e instanceof Error ? e.message : t("That game could not be opened.");
     }
   };
 
@@ -98,6 +120,12 @@ export default function ChessReview() {
           depth={depth}
           onDepth={setDepth}
           accuracies={accuracies}
+          language={language}
+          onLanguage={(next) => {
+            saveLanguage(next);
+            applyLanguage(next);
+            setLanguage(next);
+          }}
         />
       </div>
       {inProfile && (

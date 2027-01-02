@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties, type PointerEvent } from "react";
 import type { Color } from "chess.js";
 import type { MoveClass } from "./analysis";
+import { t, type Text } from "./i18n";
 import MoveBadge, { CLASS_STYLE } from "./MoveBadge";
 
 type Props = {
@@ -22,7 +23,7 @@ type Props = {
   targets?: string[];
 };
 
-const PIECE_NAMES: Record<string, string> = {
+const PIECE_NAMES: Record<string, Text> = {
   P: "pawn", N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king",
 };
 
@@ -128,7 +129,9 @@ export default function Board({
             {...(onSquare && {
               type: "button" as const,
               onClick: () => onSquare(square),
-              "aria-label": `${square}${piece ? `, ${piece[0] === "w" ? "white" : "black"} ${PIECE_NAMES[piece[1]]}` : ""}`,
+              "aria-label": piece
+                ? t(piece[0] === "w" ? "{square}, white {piece}" : "{square}, black {piece}", { square, piece: t(PIECE_NAMES[piece[1]]) })
+                : square,
               "aria-pressed": selected === square,
               tabIndex: movable(piece) || targets.includes(square) ? 0 : -1,
               "data-movable": movable(piece) || undefined,

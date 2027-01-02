@@ -1,5 +1,6 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from "chess.js";
 import type { EngineLine, Score } from "./engine";
+import { t, type Text } from "./i18n";
 import { playerId, type PlayerId, type Site } from "./players";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -90,10 +91,10 @@ export function parseGame(pgn: string): Game {
   try {
     chess.loadPgn(pgn.trim());
   } catch {
-    throw new Error("That PGN could not be read. Check that it is one complete, standard chess game.");
+    throw new Error(t("That PGN could not be read. Check that it is one complete, standard chess game."));
   }
   const moves = chess.history({ verbose: true });
-  if (moves.length === 0) throw new Error("That game has no moves to review.");
+  if (moves.length === 0) throw new Error(t("That game has no moves to review."));
 
   const headers = chess.getHeaders();
   const positions = [moves[0].before, ...moves.map((m) => m.after)];
@@ -109,8 +110,8 @@ export function parseGame(pgn: string): Game {
     account: site && name && /^[\w-]{2,30}$/.test(name) && name !== "Anonymous" ? playerId(site, name) : null,
   });
   return {
-    white: player(known(headers.White), known(headers.WhiteElo), "White"),
-    black: player(known(headers.Black), known(headers.BlackElo), "Black"),
+    white: player(known(headers.White), known(headers.WhiteElo), t("White")),
+    black: player(known(headers.Black), known(headers.BlackElo), t("Black")),
     result: headers.Result ?? "*",
     date: known(headers.Date),
     link,
@@ -157,7 +158,7 @@ function mateIn(color: Color, score: Score): number | null {
 // ─── Material ─────────────────────────────────────────────────────────────────
 
 const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-const NAME: Record<PieceSymbol, string> = {
+const NAME: Record<PieceSymbol, Text> = {
   p: "pawn", n: "knight", b: "bishop", r: "rook", q: "queen", k: "king",
 };
 
@@ -230,7 +231,7 @@ export function lineToSan(fen: string, pv: string[], limit = 8): string {
 
 /** "14. Bxe5" or "14… Qxe5" for the move that led to position `ply`. */
 export function moveLabel(game: Game, ply: number): string {
-  if (ply === 0) return "Starting position";
+  if (ply === 0) return t("Starting position");
   const move = game.moves[ply - 1];
   return `${move.before.split(" ")[5]}${move.color === "w" ? "." : "…"} ${move.san}`;
 }
@@ -302,7 +303,7 @@ function classify(c: Context): MoveClass {
 
 // ─── Comments ─────────────────────────────────────────────────────────────────
 
-function standing(color: Color, score: Score): string {
+function standing(color: Color, score: Score): Text {
   const win = winFor(color, score);
   if (win >= 90) return "winning";
   if (win >= 65) return "better";
@@ -312,33 +313,33 @@ function standing(color: Color, score: Score): string {
 
 function explainError(c: Context, reply: EngineLine | undefined, best: Move | null): string {
   const { move } = c;
-  const side = move.color === "w" ? "White" : "Black";
+  const side = move.color === "w" ? t("White") : t("Black");
   const before = c.before[0].score;
 
-  if (c.after.kind === "over") return "This ends the game in a draw.";
+  if (c.after.kind === "over") return t("This ends the game in a draw.");
   const ownMate = mateIn(move.color, before);
   if (ownMate !== null && mateIn(move.color, c.after) === null) {
-    return `This misses a forced mate in ${ownMate}.`;
+    return t("This misses a forced mate in {count}.", { count: ownMate });
   }
   const theirMate = mateIn(move.color === "w" ? "b" : "w", c.after);
-  if (theirMate !== null) return `This allows a forced mate in ${theirMate}.`;
+  if (theirMate !== null) return t("This allows a forced mate in {count}.", { count: theirMate });
 
   // Only blame a loose piece if taking it really is the engine's reply.
   const loose = pieceLeftEnPrise(move);
   const taken = move.captured ? VALUE[move.captured] : 0;
   if (loose && loose.gain - taken >= SACRIFICE && reply?.pv[0]?.slice(2, 4) === loose.square) {
-    return `This leaves the ${NAME[loose.piece]} on ${loose.square} to be taken.`;
+    return t("This leaves the {piece} on {square} to be taken.", { piece: t(NAME[loose.piece]), square: loose.square });
   }
   if (best?.captured && netCapture(best) >= SACRIFICE) {
-    return `This passes up winning the ${NAME[best.captured]} on ${best.to}.`;
+    return t("This passes up winning the {piece} on {square}.", { piece: t(NAME[best.captured]), square: best.to });
   }
 
   const from = standing(move.color, before);
   const to = standing(move.color, c.after);
-  if (from !== to) return `${side} goes from ${from} to ${to}.`;
+  if (from !== to) return t("{side} goes from {from} to {to}.", { side, from: t(from), to: t(to) });
   return to === "worse" || to === "losing"
-    ? `${side} was already ${to}, and this makes it harder.`
-    : `${side} is still ${to}, but gives up some ground.`;
+    ? t("{side} was already {to}, and this makes it harder.", { side, to: t(to) })
+    : t("{side} is still {to}, but gives up some ground.", { side, to: t(to) });
 }
 
 function comment(
@@ -351,20 +352,20 @@ function comment(
   const mate = mateIn(c.move.color, c.after);
   switch (kind) {
     case "book":
-      return opening ? `Opening theory: ${opening}.` : "A known opening move.";
+      return opening ? t("Opening theory: {name}.", { name: opening }) : t("A known opening move.");
     case "forced":
-      return "The only legal move.";
+      return t("The only legal move.");
     case "brilliant":
-      return "A sacrifice that works. The material matters less than what it gets.";
+      return t("A sacrifice that works. The material matters less than what it gets.");
     case "great":
-      return "The only strong move here. Every alternative was clearly worse.";
+      return t("The only strong move here. Every alternative was clearly worse.");
     case "best":
-      if (c.after.kind === "over" && c.after.winner) return "Checkmate.";
-      return mate !== null ? `The engine's top choice, with mate in ${mate}.` : "The engine's top choice.";
+      if (c.after.kind === "over" && c.after.winner) return t("Checkmate.");
+      return mate !== null ? t("The engine's top choice, with mate in {count}.", { count: mate }) : t("The engine's top choice.");
     case "excellent":
-      return "Practically as strong as the top choice.";
+      return t("Practically as strong as the top choice.");
     case "good":
-      return "A reasonable move.";
+      return t("A reasonable move.");
     default:
       return explainError(c, reply, best);
   }
@@ -480,7 +481,7 @@ export function gradeMove(
 export function reviewGame(game: Game, lines: EngineLine[][], book: OpeningBook): Review {
   const scores = game.positions.map((_, i): Score => {
     const score = game.overs[i] ?? lines[i]?.[0]?.score;
-    if (!score) throw new Error("The engine returned no evaluation for one of the positions.");
+    if (!score) throw new Error(t("The engine returned no evaluation for one of the positions."));
     return score;
   });
 

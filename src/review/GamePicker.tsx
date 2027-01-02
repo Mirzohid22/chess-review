@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Author from "./Author";
 import type { GameSummary } from "./chesscom";
 import { readGameLink } from "./gameLink";
-import { AddIcon, BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
+import { shortDate, t, timeClassName, type Language, type Text } from "./i18n";
+import { AddIcon, BestIcon, CloseIcon, RightIcon, SettingsIcon, TimeClassIcon } from "./icons";
 import LinkedGame from "./LinkedGame";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
 import {
   fetchLatest, nameOf, playerId, samePlayer, SITE_NAME, siteOf, type GamePage, type PlayerId, type Site,
 } from "./players";
+import Segments from "./Segments";
+import Settings from "./Settings";
 import type { PlayerCard } from "./usePlayer";
 
 const SAMPLE_PGN = `[Event "Paris Opera"]
@@ -23,7 +26,7 @@ const SAMPLE_PGN = `[Event "Paris Opera"]
 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
 // Times measured on a laptop, for a game of about 40 moves.
-const DEPTHS = [
+const DEPTHS: { value: number; label: Text; note: Text; color?: string }[] = [
   { value: 12, label: "Quick", note: "A first look, in a few seconds." },
   { value: 16, label: "Standard", color: "bg-accent", note: "About 15 seconds for a long game. Right for most games." },
   { value: 20, label: "Deep", color: "bg-[#3a6cb0]", note: "Under a minute for a long game, more on phones." },
@@ -35,33 +38,6 @@ const OUTCOMES = {
   Lost: { sign: "−", color: "bg-[#d9483b]" },
   Drew: { sign: "=", color: "bg-[#73808e]" },
 };
-
-function Segments<T extends string | number>({
-  label, options, value, onChange,
-}: {
-  label: string;
-  /** `color` is for the option while it is chosen. */
-  options: { value: T; label: string; color?: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div role="group" aria-label={label} className="flex rounded-xl bg-surface p-1">
-      {options.map((option) => (
-        <button
-          key={option.value}
-          onClick={() => onChange(option.value)}
-          aria-pressed={value === option.value}
-          className={`min-h-[2.5rem] flex-1 rounded-lg text-sm font-bold transition ${
-            value === option.value ? `${option.color ?? "bg-raised"} text-white` : "text-muted hover:text-white"
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: number; onOpen: () => void }) {
   const row = useRef<HTMLLIElement>(null);
@@ -80,14 +56,15 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
   }, []);
 
   const outcome = OUTCOMES[game.outcome];
-  const color = game.color === "w" ? "White" : "Black";
-  const date = new Date(game.endTime * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const speed = timeClassName(game.timeClass);
+  const color = t(game.color === "w" ? "White" : "Black");
+  const date = shortDate(new Date(game.endTime * 1000));
   return (
     <li ref={row}>
       <button onClick={onOpen} className="flex w-full items-center gap-3 py-2.5 text-left transition active:opacity-70 lg:px-3 lg:hover:bg-surface">
-        <span title={game.timeClass} className="flex items-center gap-2 xl:w-20">
+        <span title={speed} className="flex items-center gap-2 xl:w-20">
           <TimeClassIcon timeClass={game.timeClass} />
-          <span className="sr-only text-sm capitalize text-muted xl:not-sr-only">{game.timeClass}</span>
+          <span className="sr-only text-sm capitalize text-muted xl:not-sr-only">{speed}</span>
         </span>
         <Avatar src={profile?.avatar} className="h-11 w-11 rounded-lg" />
         <span className="min-w-0 flex-1">
@@ -99,7 +76,7 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
           <span className="block text-sm text-muted">
             {game.opponentRating}
             <span className="xl:hidden">
-              {game.opponentRating !== null && " · "}<span className="sr-only">you played </span>
+              {game.opponentRating !== null && " · "}<span className="sr-only">{t("you played")} </span>
               {color} · {date}
             </span>
           </span>
@@ -107,16 +84,16 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
         <span className="hidden w-16 text-sm text-muted xl:block">{color}</span>
         <span className="hidden w-20 text-sm text-muted xl:block">{date}</span>
         <span className="flex justify-center lg:w-16">
-          <span className={`flex h-5 w-5 items-center justify-center rounded text-sm font-black leading-none ${outcome.color}`}>
+          <span className={`flex h-5 w-5 items-center justify-center rounded text-sm font-black leading-none text-white ${outcome.color}`}>
             <span aria-hidden>{outcome.sign}</span>
-            <span className="sr-only">{game.outcome}</span>
+            <span className="sr-only">{t(game.outcome)}</span>
           </span>
         </span>
         <span className="flex w-11 justify-center lg:w-20">
           {accuracy === undefined ? (
-            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent">
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent text-white">
               <BestIcon className="h-6 w-6" />
-              <span className="sr-only">Review</span>
+              <span className="sr-only">{t("Review")}</span>
             </span>
           ) : (
             <span className="font-bold tabular-nums">{accuracy.toFixed(1)}</span>
@@ -129,7 +106,7 @@ function GameRow({ game, accuracy, onOpen }: { game: GameSummary; accuracy?: num
 
 /** Sets these accounts apart, as the same name can be used on both sites. */
 const LichessTag = () => (
-  <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs font-bold text-slate-200">Lichess</span>
+  <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-xs font-bold text-ink">Lichess</span>
 );
 
 function ProfileCard({ player, card, action, arrow = false, onOpen }: {
@@ -161,7 +138,7 @@ function ProfileCard({ player, card, action, arrow = false, onOpen }: {
             .map((r) => (
               <span key={r.timeClass} className="flex items-center gap-1">
                 <TimeClassIcon timeClass={r.timeClass} />
-                <span className="sr-only">{r.timeClass}</span>
+                <span className="sr-only">{timeClassName(r.timeClass)}</span>
                 {r.rating}
               </span>
             ))}
@@ -183,7 +160,7 @@ function PlayerRow({ players, selected, onSelect, onAdd }: {
   // By name, so that faces stay put when another one is chosen.
   const sorted = [...players].sort((a, b) => nameOf(a.username).localeCompare(nameOf(b.username)));
   return (
-    <div role="group" aria-label="Profiles" className="-mx-2 mb-3 flex gap-0.5">
+    <div role="group" aria-label={t("Profiles")} className="-mx-2 mb-3 flex gap-0.5">
       {sorted.map((p) => {
         const current = samePlayer(p.username, selected);
         return (
@@ -202,7 +179,7 @@ function PlayerRow({ players, selected, onSelect, onAdd }: {
                 <Flag code={p.profile?.country} />
               </span>
             </span>
-            <span className={`w-full truncate text-center text-xs font-bold ${current ? "text-white" : "text-muted"}`}>
+            <span className={`w-full truncate text-center text-xs font-bold ${current ? "text-ink" : "text-muted"}`}>
               {p.profile?.username ?? nameOf(p.username)}
             </span>
             {siteOf(p.username) === "lichess" && <span className="-mt-1.5 text-[0.625rem] font-bold leading-none text-muted">Lichess</span>}
@@ -211,12 +188,12 @@ function PlayerRow({ players, selected, onSelect, onAdd }: {
       })}
       <button
         onClick={onAdd}
-        className="flex min-w-0 max-w-[4.5rem] flex-1 flex-col items-center gap-1.5 rounded-xl p-1 text-xs font-bold text-muted transition hover:text-white active:scale-95"
+        className="flex min-w-0 max-w-[4.5rem] flex-1 flex-col items-center gap-1.5 rounded-xl p-1 text-xs font-bold text-muted transition hover:text-ink active:scale-95"
       >
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface">
           <AddIcon className="h-5 w-5" />
         </span>
-        Add
+        {t("Add")}
       </button>
     </div>
   );
@@ -239,9 +216,12 @@ type Props = {
   onDepth: (depth: number) => void;
   /** The player's accuracy in games already reviewed here, by game id. */
   accuracies: Record<string, number>;
+  language: Language;
+  onLanguage: (language: Language) => void;
 };
 
-export default function GamePicker({ player, card, recent, onPlayer, onForget, onAdd, onProfile, onPick, depth, onDepth, accuracies }: Props) {
+export default function GamePicker({ player, card, recent, onPlayer, onForget, onAdd, onProfile, onPick, depth, onDepth, accuracies, language, onLanguage }: Props) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [tab, setTab] = useState<"player" | "pgn">("player");
   /** Where the username being typed is from. */
   const [site, setSite] = useState<Site>("chesscom");
@@ -264,7 +244,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
     try {
       await task(controller.signal);
     } catch (e) {
-      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : "Something went wrong.");
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : t("Something went wrong."));
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
@@ -307,21 +287,31 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
     <main className="mx-auto flex max-w-lg flex-col px-4 pb-8 pt-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-8 lg:pt-10">
       <div className="no-scrollbar contents lg:sticky lg:top-0 lg:-mx-3 lg:-mt-10 lg:block lg:max-h-dvh lg:overflow-y-auto lg:px-3 lg:py-10">
         <div>
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-3xl font-black">Game Review</h1>
+      <div className="flex items-center">
+        <h1 className="flex-1 text-3xl font-black">{t("Game Review")}</h1>
         {/* On phones the contact details are below a long list of games. */}
-        <a href="#contact" className="-m-2 p-2 text-sm font-bold text-muted hover:text-white lg:hidden">
-          Contact
+        <a href="#contact" className="p-2 text-sm font-bold text-muted hover:text-ink lg:hidden">
+          {t("Contact")}
         </a>
+        <button
+          onClick={() => setSettingsOpen((o) => !o)}
+          aria-label={t("Settings")}
+          aria-expanded={settingsOpen}
+          aria-controls="settings"
+          className="icon-btn -my-1 -mr-2.5"
+        >
+          <SettingsIcon />
+        </button>
       </div>
-      <p className="mt-1 text-muted">Every move graded by Stockfish, right in your browser.</p>
+      <p className="mt-1 text-muted">{t("Every move graded by Stockfish, right in your browser.")}</p>
+      {settingsOpen && <Settings language={language} onLanguage={onLanguage} />}
 
       <div className="mt-5">
         <Segments
-          label="Where the game comes from"
+          label={t("Where the game comes from")}
           options={[
-            { value: "player", label: "Username" },
-            { value: "pgn", label: "Link or PGN" },
+            { value: "player", label: t("Username") },
+            { value: "pgn", label: t("Link or PGN") },
           ]}
           value={tab}
           onChange={setTab}
@@ -332,12 +322,12 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           {player && (
             <>
               <PlayerRow players={recent} selected={player} onSelect={select} onAdd={onAdd} />
-              <ProfileCard player={player} card={card} action="View profile" arrow onOpen={onProfile} />
+              <ProfileCard player={player} card={card} action={t("View profile")} arrow onOpen={onProfile} />
             </>
           )}
           {player === "" && (
             <>
-            <div role="radiogroup" aria-label="Site" className="mb-2 flex gap-5">
+            <div role="radiogroup" aria-label={t("Site")} className="mb-2 flex gap-5">
               {(Object.keys(SITE_NAME) as Site[]).map((s) => (
                 <label key={s} className="flex min-h-[2.5rem] cursor-pointer items-center gap-2 font-bold">
                   <input
@@ -374,8 +364,8 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
                   setPgnError(null);
                   setTab("pgn");
                 }}
-                aria-label={`${SITE_NAME[site]} username`}
-                placeholder={`${SITE_NAME[site]} username`}
+                aria-label={t("{site} username", { site: SITE_NAME[site] })}
+                placeholder={t("{site} username", { site: SITE_NAME[site] })}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
@@ -383,7 +373,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
                 className="field"
               />
               <button type="submit" disabled={!input.trim()} className="btn-quiet shrink-0">
-                Continue
+                {t("Continue")}
               </button>
             </form>
             </>
@@ -392,41 +382,42 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           )}
         </div>
       <section className="order-1 mt-8 border-t border-line pt-5">
-        <h2 className="pb-2 text-sm font-bold text-muted">Analysis depth</h2>
-        <Segments label="Analysis depth" options={DEPTHS} value={depth} onChange={onDepth} />
-        <p className="pt-2 text-sm text-muted">{DEPTHS.find((d) => d.value === depth)?.note}</p>
+        <h2 className="pb-2 text-sm font-bold text-muted">{t("Analysis depth")}</h2>
+        <Segments
+          label={t("Analysis depth")}
+          options={DEPTHS.map((d) => ({ ...d, label: t(d.label) }))}
+          value={depth} onChange={onDepth} />
+        <p className="pt-2 text-sm text-muted">{t(DEPTHS.find((d) => d.value === depth)!.note)}</p>
       </section>
       <Author />
       <footer className="order-1 mt-8 text-xs leading-relaxed text-muted">
-        Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s and Lichess&apos;s. Not affiliated with either. Engine:{" "}
+        {t("Grades are this tool's own estimate and can differ from Chess.com's and Lichess's. Not affiliated with either. Engine:")}{" "}
         <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">
           Stockfish.js
         </a>{" "}
-        (GPL-3.0). Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by
-        JJTaynos, simone_ds and el_boss on Freesound.
+        (GPL-3.0). {t("Pieces by Colin M.L. Burnett. Openings from Lichess. Flags from flag-icons. Sounds by JJTaynos, simone_ds and el_boss on Freesound.")}
         <span className="mt-3 block">
-          To see how this site is used, we record visits: IP address, country, device, the username chosen
-          and the time. IP addresses are erased after 90 days.
+          {t("To see how this site is used, we record visits: IP address, country, device, the username chosen and the time. IP addresses are erased after 90 days.")}
         </span>
       </footer>
       </div>
 
       {tab === "player" ? (
         <section>
-          {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{error}</p>}
+          {error && <p role="alert" className="problem mt-3">{error}</p>}
           {player === "" && recent.length > 0 && (
             <>
-              <h2 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0 lg:text-2xl">Profiles</h2>
+              <h2 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0 lg:text-2xl">{t("Profiles")}</h2>
               <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
                 {recent.map((p) => (
                   <li key={p.username} className="flex items-center gap-1">
                     <ProfileCard
                       player={p.username}
                       card={p}
-                      action="Use this profile"
+                      action={t("Use this profile")}
                       onOpen={() => select(p.username)}
                     />
-                    <button onClick={() => onForget(p.username)} aria-label={`Remove ${nameOf(p.username)}`} className="icon-btn">
+                    <button onClick={() => onForget(p.username)} aria-label={t("Remove {name}", { name: nameOf(p.username) })} className="icon-btn">
                       <CloseIcon className="h-5 w-5" />
                     </button>
                   </li>
@@ -436,17 +427,17 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           )}
 
           {error && player && games.length === 0 && (
-            <button onClick={() => loadPlayer(player)} className="btn-quiet mt-3 w-full">Try again</button>
+            <button onClick={() => loadPlayer(player)} className="btn-quiet mt-3 w-full">{t("Try again")}</button>
           )}
 
           {player && games.length > 0 && (
             <>
               <div className="flex items-center gap-3 pb-1 pt-6 text-sm font-bold text-muted lg:px-3 lg:pt-0">
-                <h2 className="flex-1 text-lg font-extrabold text-white lg:text-2xl">Game history</h2>
-                <span className="hidden w-16 xl:block">Played</span>
-                <span className="hidden w-20 xl:block">Date</span>
-                <span className="hidden w-16 text-center lg:block">Result</span>
-                <span className="lg:w-20 lg:text-center">Accuracy</span>
+                <h2 className="flex-1 text-lg font-extrabold text-ink lg:text-2xl">{t("Game history")}</h2>
+                <span className="hidden w-16 xl:block">{t("Played")}</span>
+                <span className="hidden w-20 xl:block">{t("Date")}</span>
+                <span className="hidden w-16 text-center lg:block">{t("Result")}</span>
+                <span className="lg:w-20 lg:text-center">{t("Accuracy")}</span>
               </div>
               <ul className="divide-y divide-line">
                 {games.map((game) => (
@@ -462,13 +453,13 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           )}
 
           {loading ? (
-            <p role="status" className="py-6 text-center text-muted">Loading games…</p>
+            <p role="status" className="py-6 text-center text-muted">{t("Loading games…")}</p>
           ) : player && older ? (
-            <button onClick={loadOlder} className="btn-quiet mt-3 w-full">Load earlier games</button>
+            <button onClick={loadOlder} className="btn-quiet mt-3 w-full">{t("Load earlier games")}</button>
           ) : (
             player !== null && !(player ? games.length : recent.length) && !error && (
               <p className="py-10 text-center text-muted">
-                {player ? `${nameOf(player)} has no standard games to review.` : "Enter your username once and this browser will remember it."}
+                {player ? t("{name} has no standard games to review.", { name: nameOf(player) }) : t("Enter your username once and this browser will remember it.")}
               </p>
             )
           )}
@@ -482,12 +473,12 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
               setPgnError(null);
             }}
             rows={link ? 2 : 9}
-            aria-label="Game link or PGN"
-            placeholder={"https://www.chess.com/game/live/…\n\nor\n\nhttps://lichess.org/…\n\nor\n\n1. e4 e5 2. Nf3 Nc6 …"}
+            aria-label={t("Game link or PGN")}
+            placeholder={["https://www.chess.com/game/live/…", "https://lichess.org/…", "1. e4 e5 2. Nf3 Nc6 …"].join(`\n\n${t("or")}\n\n`)}
             spellCheck={false}
             className={`field font-mono ${link ? "resize-none" : "resize-y lg:min-h-[28rem]"}`}
           />
-          {pgnError && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{pgnError}</p>}
+          {pgnError && <p role="alert" className="problem mt-2">{pgnError}</p>}
           {link ? (
             <LinkedGame
               key={`${link.site}/${link.kind}/${link.id}`}
@@ -501,7 +492,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           ) : (
           <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-stretch">
             <button disabled={!pgn.trim()} onClick={() => setPgnError(onPick(pgn, "w", null))} className="btn-primary">
-              Review game
+              {t("Review game")}
             </button>
             <button
               onClick={() => {
@@ -510,7 +501,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
               }}
               className="btn-quiet"
             >
-              Use a famous game
+              {t("Use a famous game")}
             </button>
           </div>
           )}

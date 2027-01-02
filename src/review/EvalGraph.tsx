@@ -1,4 +1,5 @@
 import { formatScore, winPercent, type Review } from "./analysis";
+import { t } from "./i18n";
 import { CLASS_STYLE } from "./MoveBadge";
 
 const MARKED = ["brilliant", "great", "mistake", "miss", "blunder"];
@@ -21,7 +22,7 @@ export default function EvalGraph({ review, ply, onSelect, describe, className =
   const value = ply ?? 0;
 
   return (
-    <div className={`relative rounded-xl bg-[#454e58] focus-within:ring-2 focus-within:ring-accent-soft ${className}`}>
+    <div className={`relative rounded-xl bg-[#454e58] shadow-[0_0_0_1px_var(--edge)] focus-within:ring-2 focus-within:ring-accent-soft ${className}`}>
       <svg
         viewBox={`0 0 ${last} 100`}
         preserveAspectRatio="none"
@@ -55,8 +56,8 @@ export default function EvalGraph({ review, ply, onSelect, describe, className =
         max={last}
         value={value}
         onChange={(e) => onSelect(Number(e.target.value))}
-        aria-label="Go to a position in the game"
-        aria-valuetext={`${describe(value)}, evaluation ${formatScore(review.scores[value])}`}
+        aria-label={t("Go to a position in the game")}
+        aria-valuetext={t("{move}, evaluation {score}", { move: describe(value), score: formatScore(review.scores[value]) })}
         className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </div>

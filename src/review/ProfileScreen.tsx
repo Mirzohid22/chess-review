@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { RatingStats, Record as GameRecord } from "./chesscom";
+import { monthAndYear, t, timeClassName } from "./i18n";
 import { BackIcon, BestIcon, TimeClassIcon } from "./icons";
 import { Avatar, Flag, TitleBadge } from "./Player";
 import { nameOf, profileUrl, SITE_NAME, siteOf } from "./players";
@@ -11,20 +12,18 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 
 function RecordBar({ record }: { record: GameRecord }) {
   const parts = [
-    { label: "won", count: record.win, color: "bg-[#5d9a3c]" },
-    { label: "drawn", count: record.draw, color: "bg-[#73808e]" },
-    { label: "lost", count: record.loss, color: "bg-[#d9483b]" },
-  ];
+    { text: "{count} won", count: record.win, color: "bg-[#5d9a3c]" },
+    { text: "{count} drawn", count: record.draw, color: "bg-[#73808e]" },
+    { text: "{count} lost", count: record.loss, color: "bg-[#d9483b]" },
+  ] as const;
   return (
     <>
       <div aria-hidden className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full">
-        {parts.map((p) => p.count > 0 && <span key={p.label} className={p.color} style={{ flexGrow: p.count }} />)}
+        {parts.map((p) => p.count > 0 && <span key={p.text} className={p.color} style={{ flexGrow: p.count }} />)}
       </div>
       <p className="mt-1.5 flex justify-between text-sm text-muted">
         {parts.map((p) => (
-          <span key={p.label}>
-            <span className="font-bold text-white">{number.format(p.count)}</span> {p.label}
-          </span>
+          <span key={p.text}>{t(p.text, { count: number.format(p.count) })}</span>
         ))}
       </p>
     </>
@@ -44,11 +43,11 @@ function RatingRow({ icon, label, rating, best, record, games }: {
     <li className="rounded-xl bg-surface p-4">
       <div className="flex items-center gap-3">
         {icon}
-        <span className="font-bold">{label}</span>
+        <span className="font-bold first-letter:uppercase">{label}</span>
         <span className="ml-auto text-right leading-tight">
           <span className="text-xl font-black tabular-nums">{rating}</span>
-          {best != null && <span className="block text-sm text-muted">Best {best}</span>}
-          {games != null && <span className="block text-sm text-muted">{number.format(games)} games</span>}
+          {best != null && <span className="block text-sm text-muted">{t("Best {rating}", { rating: best })}</span>}
+          {games != null && <span className="block text-sm text-muted">{t("{count} games", { count: number.format(games) })}</span>}
         </span>
       </div>
       {record && record.win + record.draw + record.loss > 0 && <RecordBar record={record} />}
@@ -76,18 +75,18 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
   const all = stats?.total ?? total(stats?.ratings ?? []);
   const games = all.win + all.draw + all.loss;
   const facts = [
-    { label: "Games", value: games > 0 ? compact.format(games) : null },
-    { label: "Win rate", value: games > 0 ? `${Math.round((100 * all.win) / games)}%` : null },
-    { label: "Followers", value: profile?.followers != null ? compact.format(profile.followers) : null },
-    { label: "League", value: profile?.league ?? null },
+    { label: t("Games"), value: games > 0 ? compact.format(games) : null },
+    { label: t("Win rate"), value: games > 0 ? `${Math.round((100 * all.win) / games)}%` : null },
+    { label: t("Followers"), value: profile?.followers != null ? compact.format(profile.followers) : null },
+    { label: t("League"), value: profile?.league ?? null },
   ].filter((fact) => fact.value !== null);
 
   return (
     <main className="mx-auto max-w-lg lg:max-w-6xl">
       <ScreenHeader
-        title="Profile"
+        title={t("Profile")}
         back={
-          <button onClick={onBack} aria-label="Back" className="icon-btn">
+          <button onClick={onBack} aria-label={t("Back")} className="icon-btn">
             <BackIcon />
           </button>
         }
@@ -106,8 +105,7 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
             {profile?.name && <p className="truncate text-muted">{profile.name}</p>}
             {profile?.joined != null && (
               <p className="text-sm text-muted">
-                Joined{" "}
-                {new Date(profile.joined * 1000).toLocaleDateString("en-US", { month: "short", year: "numeric" })}
+                {t("Joined {date}", { date: monthAndYear(new Date(profile.joined * 1000)) })}
               </p>
             )}
           </div>
@@ -131,27 +129,27 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
             rel="noreferrer"
             className="btn-quiet text-center"
           >
-            Open on {SITE_NAME[site]}
+            {t("Open on {site}", { site: SITE_NAME[site] })}
           </a>
-          <button onClick={onSwitch} className="btn-quiet">Switch profile</button>
+          <button onClick={onSwitch} className="btn-quiet">{t("Switch profile")}</button>
         </div>
         </div>
 
         <div>
-        <h3 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0">Ratings</h3>
+        <h3 className="pb-2 pt-6 text-lg font-extrabold lg:pt-0">{t("Ratings")}</h3>
         {!stats ? (
           <p role="status" className="py-6 text-center text-muted">
-            Ratings will show here once {SITE_NAME[site]} answers.
+            {t("Ratings will show here once {site} answers.", { site: SITE_NAME[site] })}
           </p>
         ) : stats.ratings.length === 0 && stats.puzzles === null ? (
-          <p className="py-6 text-center text-muted">No rated games yet.</p>
+          <p className="py-6 text-center text-muted">{t("No rated games yet.")}</p>
         ) : (
           <ul className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:gap-3">
             {stats.ratings.map((r) => (
               <RatingRow
                 key={r.timeClass}
                 icon={<TimeClassIcon timeClass={r.timeClass} />}
-                label={r.timeClass[0].toUpperCase() + r.timeClass.slice(1)}
+                label={timeClassName(r.timeClass)}
                 rating={r.rating}
                 best={r.best}
                 record={r.record}
@@ -160,8 +158,8 @@ export default function ProfileScreen({ player, card, onBack, onSwitch }: Props)
             ))}
             {stats.puzzles !== null && (
               <RatingRow
-                icon={<BestIcon className="h-5 w-5 text-sky-300" />}
-                label={site === "lichess" ? "Puzzles" : "Puzzles, highest"}
+                icon={<BestIcon className="h-5 w-5 text-sky-600 dark:text-sky-300" />}
+                label={t(site === "lichess" ? "Puzzles" : "Puzzles, highest")}
                 rating={stats.puzzles}
               />
             )}

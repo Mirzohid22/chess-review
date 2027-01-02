@@ -2,6 +2,7 @@
 
 import type { Color } from "chess.js";
 import type { GameSummary, Profile, RatingStats, Stats } from "./chesscom";
+import { t, type Text } from "./i18n";
 import type { GamePage } from "./players";
 
 const API = "https://lichess.org";
@@ -33,15 +34,17 @@ type ApiGame = {
   players: { white: ApiSide; black: ApiSide };
 };
 
+class Unreachable extends Error {}
+
 async function request(path: string, accept: string, signal?: AbortSignal): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(API + path, { signal, headers: { Accept: accept } });
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error("Could not reach Lichess. Check your connection, or paste a PGN instead.");
+    throw new Unreachable(t("Could not reach {site}. Check your connection, or paste a PGN instead.", { site: "Lichess" }));
   }
-  if (res.status === 429) throw new Error("Lichess is asking for a break. Try again in a minute.");
+  if (res.status === 429) throw new Error(t("{site} is asking for a break. Try again in a minute.", { site: "Lichess" }));
   return res;
 }
 
@@ -83,8 +86,8 @@ async function fetchPage(username: string, signal: AbortSignal, before?: number)
   });
   if (before) query.set("until", String(before));
   const res = await request(`/api/games/user/${encodeURIComponent(username)}?${query}`, "application/x-ndjson", signal);
-  if (res.status === 404) throw new Error("No Lichess player has that username.");
-  if (!res.ok) throw new Error(`Lichess answered with an error (${res.status}). Try again in a minute.`);
+  if (res.status === 404) throw new Error(t("No {site} player has that username.", { site: "Lichess" }));
+  if (!res.ok) throw new Error(t("{site} answered with an error ({status}). Try again in a minute.", { site: "Lichess", status: res.status }));
   const all = (await res.text()).split("\n").filter(Boolean).map((line): ApiGame => JSON.parse(line));
   const games = all
     .filter((game) => game.variant === "standard" && game.pgn && game.moves)
@@ -100,7 +103,7 @@ async function fetchPage(username: string, signal: AbortSignal, before?: number)
 
 export const fetchLatest = (username: string, signal: AbortSignal) => fetchPage(username, signal);
 
-const NO_GAME = "Lichess couldn't give that game. Check the link, and that the game still exists.";
+const NO_GAME: Text = "Lichess couldn't give that game. Check the link, and that the game still exists.";
 
 /** Opens a game by its id, from the side of `username` if they played it. */
 export async function fetchGame(
@@ -114,17 +117,17 @@ export async function fetchGame(
     res = await request(`/game/export/${id}?pgnInJson=true&clocks=false&evals=false`, "application/json", signal);
   } catch (error) {
     // Browsers aren't always allowed to read a "not found" here; it then looks like a lost connection.
-    if (signal.aborted || !navigator.onLine || !(error instanceof Error) || !error.message.startsWith("Could not reach")) throw error;
-    throw new Error(NO_GAME);
+    if (signal.aborted || !navigator.onLine || !(error instanceof Unreachable)) throw error;
+    throw new Error(t(NO_GAME));
   }
-  if (res.status === 404) throw new Error(NO_GAME);
-  if (!res.ok) throw new Error(`Lichess answered with an error (${res.status}). Try again in a minute.`);
+  if (res.status === 404) throw new Error(t(NO_GAME));
+  if (!res.ok) throw new Error(t("{site} answered with an error ({status}). Try again in a minute.", { site: "Lichess", status: res.status }));
   const game: ApiGame = await res.json();
   if (game.status === "created" || game.status === "started") {
-    throw new Error("That game is still being played. Come back when it has ended.");
+    throw new Error(t("That game is still being played. Come back when it has ended."));
   }
   if (game.variant !== "standard" || !game.pgn || !game.moves) {
-    throw new Error("Only standard chess games with moves can be reviewed, and this one isn't.");
+    throw new Error(t("Only standard chess games with moves can be reviewed, and this one isn't."));
   }
   return summarise(game, side ?? (username ? sideOf(game, username) : null) ?? "w");
 }

@@ -1,20 +1,21 @@
 import type { MoveClass } from "./analysis";
+import { type Text } from "./i18n";
 
 export const CLASS_STYLE: Record<
   MoveClass,
-  { label: string; verdict: string; glyph: string; color: string }
+  { label: Text; verdict: Text; glyph: string; color: string }
 > = {
-  brilliant:  { label: "Brilliant",  verdict: "is brilliant",     glyph: "!!", color: "#1fae9c" },
-  great:      { label: "Great",      verdict: "is a great move",  glyph: "!",  color: "#6b9bd1" },
-  best:       { label: "Best",       verdict: "is best",          glyph: "★",  color: "#74ad48" },
-  excellent:  { label: "Excellent",  verdict: "is excellent",     glyph: "✓",  color: "#74ad48" },
-  good:       { label: "Good",       verdict: "is good",          glyph: "✓",  color: "#93b077" },
-  book:       { label: "Book",       verdict: "is a book move",   glyph: "",   color: "#bf9368" },
-  forced:     { label: "Forced",     verdict: "is forced",        glyph: "→",  color: "#8a97a6" },
-  inaccuracy: { label: "Inaccuracy", verdict: "is an inaccuracy", glyph: "?!", color: "#e5b02c" },
-  mistake:    { label: "Mistake",    verdict: "is a mistake",     glyph: "?",  color: "#f08c42" },
-  miss:       { label: "Miss",       verdict: "is a miss",        glyph: "×",  color: "#f27464" },
-  blunder:    { label: "Blunder",    verdict: "is a blunder",     glyph: "??", color: "#ea4a3c" },
+  brilliant:  { label: "Brilliant",  verdict: "{move} is brilliant",     glyph: "!!", color: "#1fae9c" },
+  great:      { label: "Great",      verdict: "{move} is a great move",  glyph: "!",  color: "#6b9bd1" },
+  best:       { label: "Best",       verdict: "{move} is best",          glyph: "★",  color: "#74ad48" },
+  excellent:  { label: "Excellent",  verdict: "{move} is excellent",     glyph: "✓",  color: "#74ad48" },
+  good:       { label: "Good",       verdict: "{move} is good",          glyph: "✓",  color: "#93b077" },
+  book:       { label: "Book",       verdict: "{move} is a book move",   glyph: "",   color: "#bf9368" },
+  forced:     { label: "Forced",     verdict: "{move} is forced",        glyph: "→",  color: "#8a97a6" },
+  inaccuracy: { label: "Inaccuracy", verdict: "{move} is an inaccuracy", glyph: "?!", color: "#e5b02c" },
+  mistake:    { label: "Mistake",    verdict: "{move} is a mistake",     glyph: "?",  color: "#f08c42" },
+  miss:       { label: "Miss",       verdict: "{move} is a miss",        glyph: "×",  color: "#f27464" },
+  blunder:    { label: "Blunder",    verdict: "{move} is a blunder",     glyph: "??", color: "#ea4a3c" },
 };
 
 export const CLASS_ORDER = Object.keys(CLASS_STYLE) as MoveClass[];

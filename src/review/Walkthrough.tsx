@@ -11,6 +11,7 @@ import BoardFrame from "./BoardFrame";
 import { LIVE_DEPTH, type EngineLine, type Score } from "./engine";
 import EvalBar from "./EvalBar";
 import EvalGraph from "./EvalGraph";
+import { t } from "./i18n";
 import { BackIcon, BestIcon, FlipIcon, LeftIcon, LinesIcon, RetryIcon, RightIcon } from "./icons";
 import MoveBadge, { CLASS_STYLE } from "./MoveBadge";
 import ScreenHeader from "./ScreenHeader";
@@ -26,6 +27,10 @@ const ERRORS: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
 const RETRY_TOLERANCE = 2;
 /** MB for the live search, which runs long enough to fill it. */
 const LIVE_MEMORY = 64;
+
+/** How a move stood next to the best one: " Nf3 was better." */
+const bestWas = (san: string, kind: MoveClass) =>
+  ` ${t(ERRORS.includes(kind) ? "{move} was better." : "{move} was a touch better.", { move: san })}`;
 
 type View = {
   ply: number;
@@ -212,35 +217,35 @@ export default function Walkthrough({
     const grade = grades.get(node!);
     board = { fen: ownMove.after, lastMove: ownMove, kind: grade?.classification ?? null };
     badge = grade?.classification ?? null;
-    title = grade ? `${ownMove.san} ${CLASS_STYLE[grade.classification].verdict}` : ownMove.san;
+    title = grade ? t(CLASS_STYLE[grade.classification].verdict, { move: ownMove.san }) : ownMove.san;
     text = grade
-      ? `${grade.comment}${grade.bestSan ? ` ${grade.bestSan} was ${ERRORS.includes(grade.classification) ? "better" : "a touch better"}.` : ""}${ownBest ? ` Best reply: ${ownBest.san}.` : ""}`
+      ? `${grade.comment}${grade.bestSan ? bestWas(grade.bestSan, grade.classification) : ""}${ownBest ? ` ${t("Best reply: {move}.", { move: ownBest.san })}` : ""}`
       : failed
-        ? "The engine stopped, so this move can't be graded. Reload the page to try again."
-        : "Checking your move…";
+        ? t("The engine stopped, so this move can't be graded. Reload the page to try again.")
+        : t("Checking your move…");
   } else if (mode === "retry" && move) {
     board = tried?.correct
       ? { fen: tried.move.after, lastMove: tried.move, kind: "best" }
       : { fen: move.before, lastMove: ply > 1 ? game.moves[ply - 2] : null, kind: null };
     badge = tried?.correct ? "best" : tried ? "mistake" : null;
-    title = tried ? (tried.correct ? `${tried.move.san} is right` : `${tried.move.san} isn't it`) : "Find a better move";
+    title = tried ? t(tried.correct ? "{move} is right" : "{move} isn't it", { move: tried.move.san }) : t("Find a better move");
     text = tried
       ? tried.correct
-        ? "Well spotted. That's what the engine wanted."
-        : "Try something else, or tap Best to see the answer."
-      : `${move.color === "w" ? "White" : "Black"} to play. Tap a piece, then where it should go.`;
+        ? t("Well spotted. That's what the engine wanted.")
+        : t("Try something else, or tap Best to see the answer.")
+      : t("{side} to play. Tap a piece, then where it should go.", { side: t(move.color === "w" ? "White" : "Black") });
   } else if (mode === "best" && bestMove) {
     board = { fen: bestMove.after, lastMove: bestMove, kind: "best" };
     badge = "best";
-    title = `${bestMove.san} is best`;
-    text = `The engine expects ${lineToSan(move!.before, lines[ply - 1][0].pv, 6)}`;
+    title = t("{move} is best", { move: bestMove.san });
+    text = t("The engine expects {line}", { line: lineToSan(move!.before, lines[ply - 1][0].pv, 6) });
   } else {
     board = { fen: game.positions[ply], lastMove: move, kind: graded?.classification ?? null };
     badge = graded?.classification ?? null;
-    title = move && graded ? `${move.san} ${CLASS_STYLE[graded.classification].verdict}` : "Starting position";
+    title = move && graded ? t(CLASS_STYLE[graded.classification].verdict, { move: move.san }) : t("Starting position");
     text = graded
-      ? `${graded.comment}${bestMove && graded.classification !== "book" ? ` ${bestMove.san} was ${ERRORS.includes(graded.classification) ? "better" : "a touch better"}.` : ""}`
-      : "Tap Next to step through the game, or move a piece to try your own idea.";
+      ? `${graded.comment}${bestMove && graded.classification !== "book" ? bestWas(bestMove.san, graded.classification) : ""}`
+      : t("Tap Next to step through the game, or move a piece to try your own idea.");
   }
 
   // ── Going deeper ──
@@ -317,20 +322,20 @@ export default function Walkthrough({
 
   const toolCls = (active: boolean) =>
     `flex min-h-[3.5rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-xs font-bold transition disabled:opacity-30 ${
-      active ? "bg-raised text-white" : "text-muted hover:bg-surface hover:text-white"
+      active ? "bg-raised text-ink" : "text-muted hover:bg-surface hover:text-ink"
     }`;
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:h-dvh lg:min-h-[36rem] lg:max-w-none">
       <ScreenHeader
         back={
-          <button onClick={onBack} aria-label="Back to the report" className="icon-btn">
+          <button onClick={onBack} aria-label={t("Back to the report")} className="icon-btn">
             <BackIcon />
           </button>
         }
       >
         <SoundToggle muted={muted} onChange={setMuted} />
-        <button onClick={() => setFlipped((f) => !f)} aria-label="Flip the board" className="icon-btn">
+        <button onClick={() => setFlipped((f) => !f)} aria-label={t("Flip the board")} className="icon-btn">
           <FlipIcon />
         </button>
       </ScreenHeader>
@@ -339,7 +344,7 @@ export default function Walkthrough({
         {/* Comment */}
         <div className="px-3 pb-3 pt-1 short:pb-2 short:pt-0 lg:col-start-2 lg:px-0 lg:pt-[2.875rem]">
           <EvalBar score={shownScore} flipped={flipped} horizontal className={`mb-3 short:mb-2 lg:hidden ${linesOpen ? "hidden" : ""}`} />
-          <div aria-live="polite" className={`${linesOpen ? "hidden lg:block" : ""} min-h-[7rem] rounded-2xl bg-white px-4 py-3 short:min-h-[5.25rem] short:py-2 text-slate-800 lg:min-h-[6.5rem]`}>
+          <div aria-live="polite" className={`${linesOpen ? "hidden lg:block" : ""} paper min-h-[7rem] rounded-2xl px-4 py-3 short:min-h-[5.25rem] short:py-2 lg:min-h-[6.5rem]`}>
             <div className="flex items-center gap-2">
               {badge && <MoveBadge kind={badge} className="h-7 w-7" />}
               <p className="text-lg font-extrabold leading-tight">{title}</p>
@@ -358,11 +363,11 @@ export default function Walkthrough({
             onLive={setLive}
             note={
               hidden
-                ? "Hidden while you look for a better move."
+                ? t("Hidden while you look for a better move.")
                 : isOver
-                  ? "The game is over."
+                  ? t("The game is over.")
                   : failed && (ownMove || answer) && !linesAt(board.fen)
-                    ? "The engine stopped. Reload the page to try again."
+                    ? t("The engine stopped. Reload the page to try again.")
                     : null
             }
             onPlay={playOn}
@@ -381,7 +386,7 @@ export default function Walkthrough({
           <Board
             fen={board.fen}
             flipped={flipped}
-            label={mode === "game" ? `Board: ${moveLabel(game, ply)}` : `Board: ${title}`}
+            label={t("Board: {position}", { position: mode === "game" ? moveLabel(game, ply) : title })}
             lastMove={board.lastMove}
             kind={board.kind}
             animate={!view.dropped && (view.forward || mode === "best" || Boolean(tried?.correct))}
@@ -401,7 +406,7 @@ export default function Walkthrough({
           </div>
 
           <div className="flex items-center px-1 py-1 lg:min-h-0 lg:flex-1 lg:items-stretch lg:px-0 lg:py-0">
-            <button onClick={() => stepBy(-1)} disabled={!ownMove && ply === 0} aria-label="Previous move" className="icon-btn lg:hidden">
+            <button onClick={() => stepBy(-1)} disabled={!ownMove && ply === 0} aria-label={t("Previous move")} className="icon-btn lg:hidden">
               <LeftIcon />
             </button>
             <div
@@ -421,9 +426,9 @@ export default function Walkthrough({
                     <button
                       onClick={() => goTo(i + 1)}
                       aria-current={current ? "step" : undefined}
-                      aria-label={`${moveLabel(game, i + 1)}, ${CLASS_STYLE[kind].label}`}
+                      aria-label={`${moveLabel(game, i + 1)}, ${t(CLASS_STYLE[kind].label)}`}
                       className={`flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-lg px-2 font-bold lg:min-h-[2rem] ${
-                        current ? "bg-raised text-white" : "text-muted hover:bg-raised/60"
+                        current ? "bg-raised text-ink" : "text-muted hover:bg-raised/60"
                       }`}
                     >
                       <MoveBadge kind={kind} className="h-4 w-4" />
@@ -444,7 +449,7 @@ export default function Walkthrough({
                 );
               })}
             </div>
-            <button onClick={() => stepBy(1)} disabled={ownMove ? repliesTo(tree, node!).length === 0 : ply === last} aria-label="Next move" className="icon-btn lg:hidden">
+            <button onClick={() => stepBy(1)} disabled={ownMove ? repliesTo(tree, node!).length === 0 : ply === last} aria-label={t("Next move")} className="icon-btn lg:hidden">
               <RightIcon />
             </button>
           </div>
@@ -452,36 +457,36 @@ export default function Walkthrough({
           <div className="safe-bottom sticky bottom-0 z-20 flex items-stretch gap-2 bg-canvas/95 px-3 pt-1 backdrop-blur lg:static lg:px-0 lg:pb-0 lg:pt-0">
             <button onClick={() => stepBy(-1)} disabled={!ownMove && ply === 0} className={`${toolCls(false)} !hidden lg:!flex`}>
               <LeftIcon />
-              Previous
+              {t("Previous")}
             </button>
             {ownMove ? (
               <button onClick={() => ownBest && playMove(ownBest)} disabled={!ownBest} className={toolCls(false)}>
                 <BestIcon />
-                Play best
+                {t("Play best")}
               </button>
             ) : (
               <button onClick={() => toggle("best")} disabled={!bestMove} aria-pressed={mode === "best"} className={toolCls(mode === "best")}>
                 <BestIcon />
-                Best
+                {t("Best")}
               </button>
             )}
             <button onClick={() => toggle("retry")} disabled={Boolean(ownMove) || !canRetry} aria-pressed={mode === "retry"} className={toolCls(mode === "retry")}>
               <RetryIcon />
-              Retry
+              {t("Retry")}
             </button>
             <button onClick={() => setLinesOpen((o) => !o)} aria-pressed={linesOpen} className={`${toolCls(linesOpen)} lg:!hidden`}>
               <LinesIcon />
-              Lines
+              {t("Lines")}
             </button>
             <button
               onClick={() => (ownMove ? goTo(ply) : ply === last ? onBack() : stepBy(1))}
               className="btn-primary flex-[2] whitespace-nowrap !px-3"
             >
-              {ownMove ? "Back to game" : ply === last ? "Finish" : "Next"}
+              {t(ownMove ? "Back to game" : ply === last ? "Finish" : "Next")}
             </button>
           </div>
           <p className="hidden text-center text-xs text-muted lg:block">
-            Move any piece to try your own line. ← and → to step, F to flip
+            {t("Move any piece to try your own line. ← and → to step, F to flip")}
           </p>
         </div>
       </div>

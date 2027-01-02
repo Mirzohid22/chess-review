@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Nunito } from "next/font/google";
+import { CANVAS, FIRST_PAINT } from "@/review/theme";
 import "./globals.css";
 
 const nunito = Nunito({ subsets: ["latin"] });
@@ -18,12 +19,16 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description },
 };
 
-export const viewport: Viewport = { themeColor: "#1b1f23", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: CANVAS.dark, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${nunito.className} min-h-dvh bg-canvas text-white`}>{children}</body>
+    // The script below changes these attributes before React looks at them.
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <body className={`${nunito.className} min-h-dvh bg-canvas text-ink`}>
+        <script dangerouslySetInnerHTML={{ __html: FIRST_PAINT }} />
+        {children}
+      </body>
     </html>
   );
 }

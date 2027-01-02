@@ -3,6 +3,7 @@ import type { Color } from "chess.js";
 import type { Game } from "./analysis";
 import Board from "./Board";
 import BoardFrame from "./BoardFrame";
+import { t } from "./i18n";
 import { CloseIcon } from "./icons";
 import ScreenHeader from "./ScreenHeader";
 import { play, readMuted, soundFor } from "./sound";
@@ -14,10 +15,10 @@ const KNOCK_GAP = 160;
 
 /** Coarse on purpose: some positions take far longer than others. */
 function timeLeft(seconds: number): string {
-  if (seconds < 10) return "A few seconds left";
-  if (seconds < 55) return `About ${Math.ceil(seconds / 10) * 10} seconds left`;
+  if (seconds < 10) return t("A few seconds left");
+  if (seconds < 55) return t("About {count} seconds left", { count: Math.ceil(seconds / 10) * 10 });
   const minutes = Math.max(1, Math.round(seconds / 60));
-  return `About ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`;
+  return t(minutes === 1 ? "About {count} minute left" : "About {count} minutes left", { count: minutes });
 }
 
 type Props = { game: Game; side: Color; analysis: Analysis; onExit: () => void };
@@ -42,7 +43,7 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col lg:max-w-none">
       <ScreenHeader
         back={
-          <button onClick={onExit} aria-label="Cancel" className="icon-btn">
+          <button onClick={onExit} aria-label={t("Cancel")} className="icon-btn">
             <CloseIcon />
           </button>
         }
@@ -54,26 +55,26 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
           <Board
             fen={game.positions[ply]}
             flipped={side === "b"}
-            label="The game being analysed"
+            label={t("The game being analysed")}
             lastMove={ply > 0 ? game.moves[ply - 1] : null}
             animate
           />
         </BoardFrame>
         <div className="px-4 pt-6 lg:mt-[2.875rem] lg:self-start lg:rounded-2xl lg:bg-surface lg:p-6">
-          <h2 className="hidden pb-4 text-center text-xl font-extrabold lg:block">Analysing the game</h2>
+          <h2 className="hidden pb-4 text-center text-xl font-extrabold lg:block">{t("Analysing the game")}</h2>
           {error ? (
             <div role="alert" className="rounded-xl bg-surface p-4 text-center">
               <p className="mb-3">{error}</p>
-              <button onClick={retry} className="btn-primary w-full">Try again</button>
+              <button onClick={retry} className="btn-primary w-full">{t("Try again")}</button>
             </div>
           ) : (
             <>
               <p className="mb-2 text-center text-lg font-extrabold tabular-nums">
-                {percent === 0 ? "Starting the engine…" : `${percent}%`}
+                {percent === 0 ? t("Starting the engine…") : `${percent}%`}
               </p>
               <div
                 role="progressbar"
-                aria-label="Analysis progress"
+                aria-label={t("Analysis progress")}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent}

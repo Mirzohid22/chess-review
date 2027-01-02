@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { SoundOffIcon, SoundOnIcon } from "./icons";
 import { play, saveMuted } from "./sound";
 
@@ -9,7 +10,7 @@ export default function SoundToggle({ muted, onChange }: { muted: boolean; onCha
         onChange(!muted);
         if (muted) play("move");
       }}
-      aria-label="Sound"
+      aria-label={t("Sound")}
       aria-pressed={!muted}
       className="icon-btn"
     >

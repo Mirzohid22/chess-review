@@ -1,4 +1,5 @@
 import type { Color } from "chess.js";
+import { t } from "./i18n";
 
 // Runs Stockfish (WASM) in the visitor's browser. Several single-threaded
 // workers share one queue of positions, which needs no cross-origin isolation.
@@ -59,11 +60,11 @@ export function startWorker(memory = 16): EngineWorker {
   worker.onmessage = (event) => {
     if (typeof event.data === "string") onText(event.data);
   };
-  worker.onerror = () => fail(new Error("The chess engine could not start in this browser."));
+  worker.onerror = () => fail(new Error(t("The chess engine could not start in this browser.")));
 
   const ready = new Promise<void>((resolve, reject) => {
     const timer = setTimeout(
-      () => reject(new Error("The chess engine took too long to load.")),
+      () => reject(new Error(t("The chess engine took too long to load."))),
       STARTUP_TIMEOUT_MS
     );
     fail = (error) => {

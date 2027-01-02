@@ -11,13 +11,14 @@ import BoardFrame from "./BoardFrame";
 import type { EngineLine, Score } from "./engine";
 import EvalBar from "./EvalBar";
 import EvalGraph from "./EvalGraph";
-import { BackIcon, BestIcon, FlipIcon, LeftIcon, RetryIcon, RightIcon } from "./icons";
+import { BackIcon, BestIcon, FlipIcon, LeftIcon, LinesIcon, RetryIcon, RightIcon } from "./icons";
 import MoveBadge, { CLASS_STYLE } from "./MoveBadge";
 import ScreenHeader from "./ScreenHeader";
 import { play, readMuted, soundFor } from "./sound";
 import SideLine from "./SideLine";
 import { addMoves, linesFrom, pathTo, removeMove, repliesTo, type SideMove } from "./sideLines";
 import SoundToggle from "./SoundToggle";
+import TopLines from "./TopLines";
 import { useLiveEngine, type Found } from "./useLiveEngine";
 
 const ERRORS: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
@@ -63,6 +64,8 @@ export default function Walkthrough({
   const [view, setView] = useState<View>(() => at(startPly, true));
   const [flipped, setFlipped] = useState(side === "b");
   const [muted, setMuted] = useState(readMuted);
+  /** Phones have room for the comment or the best lines, not both. */
+  const [linesOpen, setLinesOpen] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const heard = useRef<View | null>(null);
   const { ply, mode, tried, node } = view;
@@ -128,7 +131,10 @@ export default function Walkthrough({
   const ownMove = path.at(-1)?.move ?? null;
   const overs = useMemo(() => new Map(tree.map(({ move: m }) => [m.after, endOf(m.after)])), [tree]);
   // The position on the board first, then any that were skipped past.
-  const wanted = [...(ownMove ? [ownMove.after] : []), ...tree.map((m) => m.move.after)].filter((fen) => !overs.get(fen));
+  const answer =
+    mode === "best" && bestMove ? bestMove.after : mode === "retry" && tried?.correct ? tried.move.after : null;
+  const answerOver = answer ? endOf(answer) : null;
+  const wanted = [...(ownMove ? [ownMove.after] : answer && !answerOver ? [answer] : []), ...tree.map((m) => m.move.after)].filter((fen) => !overs.get(fen));
   const { partial, failed } = useLiveEngine(wanted, depth, found, onFound);
   const grades = useMemo(() => {
     const all = new Map<number, ReviewedMove>();
@@ -249,7 +255,14 @@ export default function Walkthrough({
         Math.abs(winPercent(match.score) - winPercent(candidates[0].score)) <= RETRY_TOLERANCE;
       return setView((v) => ({ ...v, selected: null, tried: { move: choice, correct }, dropped }));
     }
-    if (mode === "game" && game.moves[ply]?.lan === choice.lan) return setView({ ...at(ply + 1, true), dropped });
+    playOn([choice], dropped);
+  };
+
+  const playOn = (moves: Move[], dropped = false) => {
+    // As long as the moves are the game's own, just follow the game.
+    let same = 0;
+    while (mode === "game" && same < moves.length && game.moves[ply + same]?.lan === moves[same].lan) same++;
+    if (same === moves.length) return setView({ ...at(ply + same, true), dropped });
     // Carry on from whatever is on the board: the game, the best move or a side line.
     const start =
       mode === "line"
@@ -258,8 +271,8 @@ export default function Walkthrough({
           ? { root: ply - 1, parent: null, moves: [bestMove] }
           : mode === "retry" && tried
             ? { root: ply - 1, parent: null, moves: [tried.move] }
-            : { root: ply, parent: null, moves: [] };
-    const added = addMoves(tree, start.root, start.parent, [...start.moves, choice]);
+            : { root: ply + same, parent: null, moves: [] };
+    const added = addMoves(tree, start.root, start.parent, [...start.moves, ...moves.slice(same)]);
     onTree(added.tree);
     setView({ ...at(ply, true), mode: "line", node: added.id, dropped });
   };
@@ -307,9 +320,9 @@ export default function Walkthrough({
 
       <div className="game-width game-columns flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)] lg:pb-4">
         {/* Comment */}
-        <div className="px-3 pb-3 pt-1 short:pb-2 short:pt-0 lg:col-start-2 lg:px-0 lg:pt-10">
+        <div className="px-3 pb-3 pt-1 short:pb-2 short:pt-0 lg:col-start-2 lg:px-0 lg:pt-[2.875rem]">
           <EvalBar score={shownScore} flipped={flipped} horizontal className="mb-3 short:mb-2 lg:hidden" />
-          <div aria-live="polite" className="min-h-[7rem] rounded-2xl bg-white px-4 py-3 short:min-h-[5.25rem] short:py-2 text-slate-800">
+          <div aria-live="polite" className={`${linesOpen ? "hidden lg:block" : ""} min-h-[7rem] rounded-2xl bg-white px-4 py-3 short:min-h-[5.25rem] short:py-2 text-slate-800 lg:min-h-[6.5rem]`}>
             <div className="flex items-center gap-2">
               {badge && <MoveBadge kind={badge} className="h-7 w-7" />}
               <p className="text-lg font-extrabold leading-tight">{title}</p>
@@ -319,6 +332,22 @@ export default function Walkthrough({
             </div>
             <p className="mt-1.5 text-[15px] font-semibold leading-snug text-slate-600">{text}</p>
           </div>
+          <TopLines
+            key={board.fen}
+            fen={board.fen}
+            lines={ownMove || answer ? linesAt(board.fen) : lines[ply]}
+            note={
+              mode === "retry" && !tried?.correct
+                ? "Hidden while you look for a better move."
+                : (ownMove ? overs.get(ownMove.after) : answer ? answerOver : game.overs[ply])
+                  ? "The game is over."
+                  : failed && (ownMove || answer) && !linesAt(board.fen)
+                    ? "The engine stopped. Reload the page to try again."
+                    : null
+            }
+            onPlay={playOn}
+            className={`lg:mt-3 lg:block ${linesOpen ? "" : "hidden"}`}
+          />
         </div>
 
         {/* Board */}
@@ -419,6 +448,10 @@ export default function Walkthrough({
             <button onClick={() => toggle("retry")} disabled={Boolean(ownMove) || !canRetry} aria-pressed={mode === "retry"} className={toolCls(mode === "retry")}>
               <RetryIcon />
               Retry
+            </button>
+            <button onClick={() => setLinesOpen((o) => !o)} aria-pressed={linesOpen} className={`${toolCls(linesOpen)} lg:!hidden`}>
+              <LinesIcon />
+              Lines
             </button>
             <button
               onClick={() => (ownMove ? goTo(ply) : ply === last ? onBack() : stepBy(1))}

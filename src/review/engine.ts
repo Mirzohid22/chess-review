@@ -5,6 +5,8 @@ import type { Color } from "chess.js";
 
 const ENGINE_URL = "/chess/engine/stockfish-19-lite-single.js";
 const STARTUP_TIMEOUT_MS = 60_000;
+/** How many continuations to find for each position. The third costs about a fifth more time. */
+export const LINE_COUNT = 3;
 
 /** Always from White's point of view. `over` is a finished game. */
 export type Score =
@@ -71,7 +73,7 @@ export function startWorker(): EngineWorker {
       }
     };
     worker.postMessage("uci");
-    worker.postMessage("setoption name MultiPV value 2");
+    worker.postMessage(`setoption name MultiPV value ${LINE_COUNT}`);
     worker.postMessage("isready");
   });
 

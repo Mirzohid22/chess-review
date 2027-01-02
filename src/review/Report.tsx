@@ -90,7 +90,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
             kind={review.moves[last - 1].classification}
           />
         </BoardFrame>
-        <div className="lg:pt-10">
+        <div className="lg:pt-[2.875rem]">
           <div className="space-y-5 px-4 pb-6 pt-2 lg:px-0 lg:pt-0">
             <p className="rounded-2xl bg-white px-4 py-3 font-semibold text-slate-800">{summarise(game, review)}</p>
 

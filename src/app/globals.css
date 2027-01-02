@@ -21,7 +21,7 @@ button {
    the panel beside it changes from progress to report to moves. */
 @media (min-width: 1024px) {
   :root {
-    --board: min(100dvh - 9.5rem, 60rem);
+    --board: min(100dvh - 10.25rem, 60rem);
     --panel: clamp(22rem, 30vw, 27rem);
   }
 }

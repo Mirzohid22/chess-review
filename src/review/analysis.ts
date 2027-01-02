@@ -178,6 +178,17 @@ export function playUci(fen: string, uci: string | undefined): Move | null {
   }
 }
 
+/** The moves of a UCI line, as far as they can be played. */
+export function lineMoves(fen: string, pv: string[], limit: number): Move[] {
+  const moves: Move[] = [];
+  for (const uci of pv.slice(0, limit)) {
+    const move = playUci(moves.at(-1)?.after ?? fen, uci);
+    if (!move) break;
+    moves.push(move);
+  }
+  return moves;
+}
+
 /** Renders a UCI line as numbered SAN, e.g. "12… Nf6 13. Bg5". */
 export function lineToSan(fen: string, pv: string[], limit = 8): string {
   const chess = new Chess(fen);

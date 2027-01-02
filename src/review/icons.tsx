@@ -25,6 +25,7 @@ export const AddIcon = (p: Props) => <Icon {...p}><path d="M12 5v14M5 12h14" /><
 export const LeftIcon = (p: Props) => <Icon {...p}><path d="M15 5l-7 7 7 7" /></Icon>;
 export const RightIcon = (p: Props) => <Icon {...p}><path d="M9 5l7 7-7 7" /></Icon>;
 export const DownIcon = (p: Props) => <Icon {...p}><path d="M5 9l7 7 7-7" /></Icon>;
+export const LinesIcon = (p: Props) => <Icon {...p}><path d="M4 6.5h16M4 12h16M4 17.5h9" /></Icon>;
 export const FlipIcon = (p: Props) => <Icon {...p}><path d="M7 4v15M3.5 15.5L7 19l3.5-3.5M17 20V5M13.5 8.5L17 5l3.5 3.5" /></Icon>;
 export const SoundOnIcon = (p: Props) => <Icon {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11" /></Icon>;
 export const SoundOffIcon = (p: Props) => <Icon {...p}><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></Icon>;

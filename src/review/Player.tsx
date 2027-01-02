@@ -126,7 +126,7 @@ export function PlayerTag({ game, color, fen, className = "" }: {
     <div className={`min-w-0 items-center gap-2 ${className}`}>
       <Avatar
         src={profile?.avatar}
-        className={`h-9 w-9 rounded-md border-2 ${color === "w" ? "border-white" : "border-[#5b6672]"}`}
+        className={`h-[2.375rem] w-[2.375rem] rounded-md border-2 ${color === "w" ? "border-white" : "border-[#5b6672]"}`}
       />
       <div className="min-w-0">
         <div className="flex h-5 items-center gap-2 leading-5">

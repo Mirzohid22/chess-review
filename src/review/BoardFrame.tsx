@@ -25,11 +25,12 @@ export default function BoardFrame({ game, fen, flipped, score, namesOnPhones = 
       game={game}
       fen={fen}
       color={color}
-      className={`h-10 px-3 lg:flex lg:pl-9 lg:pr-0 ${namesOnPhones === "always" ? "flex" : "hidden tall:flex"}`}
+      className={`h-[2.375rem] px-3 lg:flex lg:pl-9 lg:pr-0 ${namesOnPhones === "always" ? "flex" : "hidden tall:flex"}`}
     />
   );
   return (
-    <div className={className}>
+    // The same gap on every side of the board: names, evaluation bar, names.
+    <div className={`flex flex-col gap-2 ${className}`}>
       {player(flipped ? "w" : "b")}
       <div className="flex gap-2">
         <EvalBar score={score} flipped={flipped} className="hidden lg:flex" />

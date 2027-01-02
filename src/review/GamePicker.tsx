@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Author from "./Author";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
+import { readGameLink } from "./gameLink";
 import { AddIcon, BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
+import LinkedGame from "./LinkedGame";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
 import type { PlayerCard } from "./usePlayer";
 
@@ -234,6 +236,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
   const [error, setError] = useState<string | null>(null);
   const [pgn, setPgn] = useState("");
   const [pgnError, setPgnError] = useState<string | null>(null);
+  const link = readGameLink(pgn);
   const request = useRef<AbortController | null>(null);
   const loaded = useRef("");
 
@@ -313,7 +316,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
           label="Where the game comes from"
           options={[
             { value: "chesscom", label: "Chess.com" },
-            { value: "pgn", label: "Paste PGN" },
+            { value: "pgn", label: "Link or PGN" },
           ]}
           value={tab}
           onChange={setTab}
@@ -341,7 +344,13 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
             >
               <input
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
+                onChange={(e) => {
+                  // A game link pasted here belongs on the other tab.
+                  if (!readGameLink(e.target.value)) return setInput(e.target.value);
+                  setPgn(e.target.value);
+                  setPgnError(null);
+                  setTab("pgn");
+                }}
                 aria-label="Chess.com username"
                 placeholder="Chess.com username"
                 autoCapitalize="none"
@@ -447,13 +456,24 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
               setPgn(e.target.value);
               setPgnError(null);
             }}
-            rows={9}
-            aria-label="PGN"
-            placeholder="1. e4 e5 2. Nf3 Nc6 …"
+            rows={link ? 2 : 9}
+            aria-label="Game link or PGN"
+            placeholder={"https://www.chess.com/game/live/…\n\nor\n\n1. e4 e5 2. Nf3 Nc6 …"}
             spellCheck={false}
-            className="field resize-y font-mono lg:min-h-[28rem]"
+            className={`field font-mono ${link ? "resize-none" : "resize-y lg:min-h-[28rem]"}`}
           />
           {pgnError && <p role="alert" className="mt-2 rounded-xl bg-red-500/15 px-4 py-3 text-red-200">{pgnError}</p>}
+          {link ? (
+            <LinkedGame
+              key={`${link.kind}/${link.id}`}
+              link={link}
+              player={player}
+              // The accuracy is kept for the game list, which is about the player in use.
+              onFound={(game, username) =>
+                onPick(game.pgn, game.color, username.toLowerCase() === player?.toLowerCase() ? game.id : null)
+              }
+            />
+          ) : (
           <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-stretch">
             <button disabled={!pgn.trim()} onClick={() => setPgnError(onPick(pgn, "w", null))} className="btn-primary">
               Review game
@@ -468,6 +488,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
               Use a famous game
             </button>
           </div>
+          )}
         </section>
       )}
     </main>

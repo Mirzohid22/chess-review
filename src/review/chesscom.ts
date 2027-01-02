@@ -1,6 +1,8 @@
 // Chess.com's public API allows cross-origin reads, so the visitor's browser
 // calls it directly: https://www.chess.com/news/view/published-data-api
 
+import type { GameLink } from "./gameLink";
+
 const API = "https://api.chess.com/pub/player";
 
 const DRAWS = ["agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient"];
@@ -47,6 +49,25 @@ export async function fetchMonths(username: string, signal: AbortSignal): Promis
   return archives.reverse();
 }
 
+/** Variants and games without moves have nothing to review. */
+const isReviewable = (g: ApiGame) =>
+  g.rules === "chess" && Boolean(g.pgn) && /\b1\. ?\S/.test(g.pgn!.split("\n\n")[1] ?? "");
+
+function summarise(g: ApiGame, username: string): GameSummary {
+  const isWhite = g.white.username.toLowerCase() === username.toLowerCase();
+  const [me, opponent] = isWhite ? [g.white, g.black] : [g.black, g.white];
+  return {
+    id: g.url,
+    pgn: g.pgn!,
+    endTime: g.end_time,
+    timeClass: g.time_class,
+    color: isWhite ? "w" : "b",
+    opponent: opponent.username,
+    opponentRating: opponent.rating,
+    outcome: me.result === "win" ? "Won" : DRAWS.includes(me.result) ? "Drew" : "Lost",
+  };
+}
+
 /** Standard-rules games of one month, newest first. */
 export async function fetchGames(
   monthUrl: string,
@@ -54,23 +75,31 @@ export async function fetchGames(
   signal: AbortSignal
 ): Promise<GameSummary[]> {
   const { games } = await getJson<{ games: ApiGame[] }>(monthUrl, signal);
-  return games
-    .filter((g) => g.rules === "chess" && g.pgn && /\b1\. ?\S/.test(g.pgn.split("\n\n")[1] ?? ""))
-    .map((g): GameSummary => {
-      const isWhite = g.white.username.toLowerCase() === username.toLowerCase();
-      const [me, opponent] = isWhite ? [g.white, g.black] : [g.black, g.white];
-      return {
-        id: g.url,
-        pgn: g.pgn!,
-        endTime: g.end_time,
-        timeClass: g.time_class,
-        color: isWhite ? "w" : "b",
-        opponent: opponent.username,
-        opponentRating: opponent.rating,
-        outcome: me.result === "win" ? "Won" : DRAWS.includes(me.result) ? "Drew" : "Lost",
-      };
-    })
-    .reverse();
+  return games.filter(isReviewable).map((g) => summarise(g, username)).reverse();
+}
+
+/**
+ * Finds a linked game by going back through a player's months, as the API has
+ * no lookup by game number and the numbers are not in order of time.
+ */
+export async function findGame(
+  link: GameLink,
+  username: string,
+  signal: AbortSignal,
+  onMonth: (name: string) => void
+): Promise<GameSummary> {
+  for (const monthUrl of await fetchMonths(username, signal)) {
+    const [year, month] = monthUrl.split("/").slice(-2).map(Number);
+    onMonth(new Date(year, month - 1).toLocaleDateString("en", { month: "long", year: "numeric" }));
+    const { games } = await getJson<{ games: ApiGame[] }>(monthUrl, signal);
+    const game = games.find((g) => g.url.endsWith(`/${link.id}`) && (!link.kind || g.url.includes(`/${link.kind}/`)));
+    if (!game) continue;
+    if (!isReviewable(game)) throw new Error("Only standard chess games with moves can be reviewed, and this one isn't.");
+    return summarise(game, username);
+  }
+  throw new Error(
+    `That game isn't among ${username}'s finished games. Check the username. A game that just ended can take up to 12 hours to appear.`
+  );
 }
 
 // Chess.com may refuse parallel requests, and a game list asks for many players,

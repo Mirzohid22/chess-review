@@ -8,6 +8,8 @@ import Report from "./Report";
 import { preloadSounds } from "./sound";
 import { track } from "./track";
 import { useAnalysis } from "./useAnalysis";
+import type { SideMove } from "./sideLines";
+import type { Found } from "./useLiveEngine";
 import Walkthrough from "./Walkthrough";
 
 type Props = {
@@ -24,6 +26,9 @@ type Props = {
 export default function GameReview({ game, depth, side, walking, onWalk, onBack, onAccuracy }: Props) {
   const analysis = useAnalysis(game, depth);
   const [startPly, setStartPly] = useState(1);
+  // Kept here so that a look at the report does not lose them.
+  const [tree, setTree] = useState<SideMove[]>([]);
+  const [found, setFound] = useState<Found>({});
   const { review, lines } = analysis;
 
   useEffect(preloadSounds, []);
@@ -48,6 +53,10 @@ export default function GameReview({ game, depth, side, walking, onWalk, onBack,
         depth={depth}
         side={side}
         startPly={startPly}
+        tree={tree}
+        onTree={setTree}
+        found={found}
+        onFound={setFound}
         onBack={onBack}
       />
     );

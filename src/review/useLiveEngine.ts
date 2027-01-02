@@ -1,20 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { startWorker, type EngineLine } from "./engine";
 
-/** `done` is false while the engine is still looking deeper. */
-export type Found = { lines: EngineLine[]; done: boolean };
+/** Finished results by FEN. */
+export type Found = Record<string, EngineLine[]>;
 
 /**
  * Analyses positions as they come up, the first unfinished one in `wanted`
- * first. The engine only loads once there is something to ask it.
+ * first. The engine only loads once there is something to ask it. The caller
+ * keeps the results, so they can outlive the screen that asked.
  */
-export function useLiveEngine(wanted: string[], depth: number) {
-  const [found, setFound] = useState<Record<string, Found>>({});
+export function useLiveEngine(
+  wanted: string[],
+  depth: number,
+  found: Found,
+  setFound: Dispatch<SetStateAction<Found>>
+) {
+  /** What the engine thinks so far of the position it is working on. */
+  const [partial, setPartial] = useState<{ fen: string; lines: EngineLine[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const engine = useRef<{ worker: ReturnType<typeof startWorker>; last: Promise<void> } | null>(null);
-  const next = failed ? undefined : wanted.find((fen) => !found[fen]?.done);
+  const next = failed ? undefined : wanted.find((fen) => !found[fen]);
 
   useEffect(
     () => () => {
@@ -33,16 +40,15 @@ export function useLiveEngine(wanted: string[], depth: number) {
       engine.current = { worker, last: worker.ready };
     }
     const { worker, last } = engine.current;
-    const keep = (lines: EngineLine[], done: boolean) => {
-      if (current) setFound((all) => ({ ...all, [next]: { lines, done } }));
-    };
     // One search at a time: an interrupted one still has to report back first.
     engine.current.last = last.then(async () => {
       if (!current) return;
       searching = true;
-      const lines = await worker.analyse(next, depth, (partial) => keep(partial, false));
+      const lines = await worker.analyse(next, depth, (sofar) => {
+        if (current) setPartial({ fen: next, lines: sofar });
+      });
       searching = false;
-      keep(lines, true);
+      if (current) setFound((all) => ({ ...all, [next]: lines }));
     });
     engine.current.last.catch(() => {
       if (current) setFailed(true);
@@ -51,7 +57,7 @@ export function useLiveEngine(wanted: string[], depth: number) {
       current = false;
       if (searching) worker.interrupt();
     };
-  }, [next, depth]);
+  }, [next, depth, setFound]);
 
-  return { found, failed };
+  return { partial, failed };
 }

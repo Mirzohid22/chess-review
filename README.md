@@ -60,3 +60,9 @@ are erased after 90 days, as the site's footer says. Countries come from DB-IP (
 
 To try it locally: `npm --prefix server ci`, then `npm run stats` beside `npm run dev`, and open `/admin`. That
 skips the password; the sign-in page is at `/admin/login`.
+
+## Author and contact
+
+Made by [Mirzohid Salimov](https://www.mirzohid.online). Report problems and suggest ideas in
+[Issues](https://github.com/Mirzohid22/chess-review/issues), or write on
+[Telegram](https://t.me/mirzohidsalimov) or [LinkedIn](https://www.linkedin.com/in/mirzohid-salimov/).

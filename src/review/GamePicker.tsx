@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Author from "./Author";
 import { fetchGames, fetchMonths, type GameSummary } from "./chesscom";
 import { AddIcon, BestIcon, CloseIcon, RightIcon, TimeClassIcon } from "./icons";
 import { Avatar, Flag, TitleBadge, useProfile } from "./Player";
@@ -296,9 +297,15 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
   return (
     // On phones everything is one column, with the settings below the games.
     <main className="mx-auto flex max-w-lg flex-col px-4 pb-8 pt-6 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-x-10 lg:px-8 lg:pt-10">
-      <div className="contents lg:sticky lg:top-10 lg:block">
+      <div className="no-scrollbar contents lg:sticky lg:top-0 lg:-mx-3 lg:-mt-10 lg:block lg:max-h-dvh lg:overflow-y-auto lg:px-3 lg:py-10">
         <div>
-      <h1 className="text-3xl font-black">Game Review</h1>
+      <div className="flex items-baseline justify-between">
+        <h1 className="text-3xl font-black">Game Review</h1>
+        {/* On phones the contact details are below a long list of games. */}
+        <a href="#contact" className="-m-2 p-2 text-sm font-bold text-muted hover:text-white lg:hidden">
+          Contact
+        </a>
+      </div>
       <p className="mt-1 text-muted">Every move graded by Stockfish, right in your browser.</p>
 
       <div className="mt-5">
@@ -355,6 +362,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
         <h2 className="pb-2 text-sm font-bold text-muted">Analysis depth</h2>
         <Segments label="Analysis depth" options={DEPTHS} value={depth} onChange={onDepth} />
       </section>
+      <Author />
       <footer className="order-1 mt-8 text-xs leading-relaxed text-muted">
         Grades are this tool&apos;s own estimate and can differ from Chess.com&apos;s. Not affiliated with Chess.com. Engine:{" "}
         <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer" className="underline">

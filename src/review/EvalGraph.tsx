@@ -20,9 +20,22 @@ export default function EvalGraph({ review, ply, onSelect, describe, className =
   const area = `M0,100 ${wins.map((w, i) => `L${i},${100 - w}`).join(" ")} L${last},100 Z`;
   const left = (i: number) => `${(i / last) * 100}%`;
   const value = ply ?? 0;
+  // A slider jumps as soon as it is touched, also by a swipe meant to scroll the
+  // page. On the still picture only a real tap counts.
+  const still = ply === undefined;
 
   return (
-    <div className={`relative rounded-xl bg-[#454e58] shadow-[0_0_0_1px_var(--edge)] focus-within:ring-2 focus-within:ring-accent-soft ${className}`}>
+    <div
+      onClick={
+        still
+          ? (e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              onSelect(Math.round(((e.clientX - box.left) / box.width) * last));
+            }
+          : undefined
+      }
+      className={`relative cursor-pointer rounded-xl bg-[#454e58] shadow-[0_0_0_1px_var(--edge)] focus-within:ring-2 focus-within:ring-accent-soft ${className}`}
+    >
       <svg
         viewBox={`0 0 ${last} 100`}
         preserveAspectRatio="none"
@@ -58,7 +71,7 @@ export default function EvalGraph({ review, ply, onSelect, describe, className =
         onChange={(e) => onSelect(Number(e.target.value))}
         aria-label={t("Go to a position in the game")}
         aria-valuetext={t("{move}, evaluation {score}", { move: describe(value), score: formatScore(review.scores[value]) })}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        className={`absolute inset-0 h-full w-full cursor-pointer opacity-0 ${still ? "pointer-events-none" : ""}`}
       />
     </div>
   );

@@ -67,7 +67,7 @@ export default function TopLines({ fen, lines, note, depth, live, onLive, onPlay
             >
               {formatScore(score)}
             </span>
-            <div className={`flex min-w-0 flex-1 ${open === i ? "flex-wrap" : "no-scrollbar overflow-x-auto"}`}>
+            <div className={`flex min-w-0 flex-1 ${open === i ? "flex-wrap" : "no-scrollbar overflow-x-auto overscroll-x-contain"}`}>
               {moves.map((move, j) => (
                 <button
                   key={j}

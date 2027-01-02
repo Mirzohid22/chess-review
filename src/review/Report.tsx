@@ -172,7 +172,7 @@ export default function Report({ game, review, side, onExit, onStart }: Props) {
               </div>
             )}
           </div>
-          <div className="safe-bottom sticky bottom-0 z-20 bg-canvas/95 px-4 pt-3 backdrop-blur lg:px-0">
+          <div className="safe-bottom sticky bottom-0 z-20 bg-canvas px-4 pt-3 lg:bg-canvas/95 lg:px-0 lg:backdrop-blur">
             <button onClick={() => onStart(1)} className="btn-primary w-full">{t("Start review")}</button>
           </div>
         </div>

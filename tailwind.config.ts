@@ -5,6 +5,8 @@ const themed = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
 
 const config: Config = {
   darkMode: ["selector", '[data-theme="dark"]'],
+  // Phones would leave a button looking hovered after a tap.
+  future: { hoverOnlyWhenSupported: true },
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {

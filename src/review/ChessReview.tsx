@@ -152,6 +152,7 @@ export default function ChessReview() {
         />
       )}
       {inGame && (
+        <div data-in-game>
         <GameReview
           game={current.game}
           side={current.side}
@@ -161,6 +162,7 @@ export default function ChessReview() {
           onBack={() => window.history.back()}
           onAccuracy={saveAccuracy}
         />
+        </div>
       )}
     </PreferencesContext>
   );

@@ -60,6 +60,39 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* A pull or a swipe too far must not reload the page and lose the review. */
+html:has([data-in-game]) {
+  overscroll-behavior: none;
+}
+
+button,
+label {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* On touch screens text gets selected by accident, when holding or scrolling. */
+@media (pointer: coarse) {
+  body {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  button,
+  img {
+    -webkit-touch-callout: none;
+  }
+}
+
 /* No double-tap zoom while stepping quickly through moves. */
 button {
   touch-action: manipulation;

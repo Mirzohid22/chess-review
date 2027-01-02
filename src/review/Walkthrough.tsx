@@ -375,13 +375,13 @@ export default function Walkthrough({
           />
         </div>
 
-        {/* Board */}
+        {/* Board. Sized by svh, which stays the same while the browser's bars come and go. */}
         <BoardFrame
           game={game}
           fen={board.fen}
           flipped={flipped}
           score={shownScore}
-          className="mx-auto my-auto w-full max-w-[calc(100dvh-21.5rem)] short:max-w-[calc(100dvh-19rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:my-0 lg:max-w-none"
+          className="mx-auto my-auto w-full max-w-[calc(100svh-21.5rem)] short:max-w-[calc(100svh-19rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:my-0 lg:max-w-none"
         >
           <Board
             fen={board.fen}
@@ -411,7 +411,7 @@ export default function Walkthrough({
             </button>
             <div
               ref={strip}
-              className="no-scrollbar relative flex min-w-0 flex-1 items-center overflow-x-auto lg:grid lg:auto-rows-min lg:grid-cols-[2.5rem_1fr_1fr] lg:content-start lg:overflow-y-auto lg:rounded-xl lg:bg-surface lg:p-3"
+              className="no-scrollbar relative flex min-w-0 flex-1 items-center overflow-x-auto overscroll-x-contain lg:grid lg:auto-rows-min lg:grid-cols-[2.5rem_1fr_1fr] lg:content-start lg:overflow-y-auto lg:rounded-xl lg:bg-surface lg:p-3"
             >
               {game.moves.map((m, i) => {
                 const kind = review.moves[i].classification;
@@ -454,7 +454,7 @@ export default function Walkthrough({
             </button>
           </div>
 
-          <div className="safe-bottom sticky bottom-0 z-20 flex items-stretch gap-2 bg-canvas/95 px-3 pt-1 backdrop-blur lg:static lg:px-0 lg:pb-0 lg:pt-0">
+          <div className="safe-bottom sticky bottom-0 z-20 flex items-stretch gap-2 bg-canvas px-3 pt-1 lg:static lg:px-0 lg:pb-0 lg:pt-0">
             <button onClick={() => stepBy(-1)} disabled={!ownMove && ply === 0} className={`${toolCls(false)} !hidden lg:!flex`}>
               <LeftIcon />
               {t("Previous")}

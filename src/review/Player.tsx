@@ -70,7 +70,7 @@ export function TitleBadge({ title }: { title: string | null | undefined }) {
 export function Avatar({ src, className }: { src: string | null | undefined; className: string }) {
   const [broken, setBroken] = useState(false);
   return src && !broken ? (
-    <img src={src} alt="" onError={() => setBroken(true)} className={`shrink-0 object-cover ${className}`} />
+    <img src={src} alt="" decoding="async" onError={() => setBroken(true)} className={`shrink-0 object-cover ${className}`} />
   ) : (
     <span className={`shrink-0 bg-slate-300 bg-[url(/chess/pieces/wP.svg)] bg-cover ${className}`} />
   );

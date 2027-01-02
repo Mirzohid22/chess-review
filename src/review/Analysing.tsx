@@ -51,7 +51,7 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
             animate
           />
         </BoardFrame>
-        <div className="px-4 pt-6 lg:mt-10 lg:self-start lg:rounded-2xl lg:bg-surface lg:p-6">
+        <div className="px-4 pt-6 lg:mt-[2.875rem] lg:self-start lg:rounded-2xl lg:bg-surface lg:p-6">
           <h2 className="hidden pb-4 text-center text-xl font-extrabold lg:block">Analysing the game</h2>
           {error ? (
             <div role="alert" className="rounded-xl bg-surface p-4 text-center">

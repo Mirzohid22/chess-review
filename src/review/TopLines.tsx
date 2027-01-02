@@ -12,13 +12,18 @@ type Props = {
   lines: EngineLine[] | undefined;
   /** Shown in place of the lines. */
   note: string | null;
+  /** How many moves ahead these lines look. */
+  depth: number;
+  /** The live search: whether it is on, and whether it has got as far as it goes. */
+  live: { on: boolean; done: boolean; failed: boolean };
+  onLive: (on: boolean) => void;
   /** Plays the moves of a line up to the one picked. */
   onPlay: (moves: Move[]) => void;
   className?: string;
 };
 
 /** The engine's best continuations from the position on the board. */
-export default function TopLines({ fen, lines, note, onPlay, className = "" }: Props) {
+export default function TopLines({ fen, lines, note, depth, live, onLive, onPlay, className = "" }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const rows = useMemo(
     () => lines?.map((line) => ({ score: line.score, moves: lineMoves(fen, line.pv, SHOWN_MOVES) })) ?? [],
@@ -28,8 +33,23 @@ export default function TopLines({ fen, lines, note, onPlay, className = "" }: P
   return (
     <section
       aria-label="Best lines"
-      className={`min-h-[7rem] rounded-2xl bg-surface p-1.5 short:min-h-[5.25rem] short:p-0.5 lg:min-h-[6rem] lg:rounded-xl ${className}`}
+      className={`min-h-[9rem] rounded-2xl bg-surface p-1.5 short:min-h-[7rem] short:p-0.5 lg:min-h-[8rem] lg:rounded-xl ${className}`}
     >
+      {!note && (
+        <div className="flex h-8 items-center gap-2 pl-2.5 pr-1 text-xs font-bold text-muted short:h-7">
+          <span className="flex-1 tabular-nums">
+            {rows.length > 0 && `Depth ${depth}`}
+            {live.failed ? " · the engine stopped" : live.on && (live.done ? " · finished" : " · looking deeper…")}
+          </span>
+          <button
+            onClick={() => onLive(!live.on)}
+            aria-pressed={live.on}
+            className={`h-7 rounded-md px-2.5 transition short:h-6 ${live.on ? "bg-accent text-white" : "bg-raised text-white hover:brightness-125"}`}
+          >
+            {live.on ? "Stop" : "Go deeper"}
+          </button>
+        </div>
+      )}
       {note || rows.length === 0 ? (
         <p className="px-2.5 py-2 text-sm font-semibold text-muted">{note ?? "Looking for the best lines…"}</p>
       ) : (

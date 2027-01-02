@@ -19,10 +19,12 @@ const SAMPLE_PGN = `[Event "Paris Opera"]
 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7
 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
+// Times measured on a laptop, for a game of about 40 moves.
 const DEPTHS = [
-  { value: 12, label: "Quick" },
-  { value: 16, label: "Standard" },
-  { value: 20, label: "Deep" },
+  { value: 12, label: "Quick", note: "A first look, in a few seconds." },
+  { value: 16, label: "Standard", note: "About 15 seconds for a long game. Right for most games." },
+  { value: 20, label: "Deep", note: "Under a minute for a long game, more on phones." },
+  { value: 22, label: "Max", note: "The most thorough: 1 to 2 minutes for a long game on a laptop, several on a phone." },
 ];
 
 const OUTCOMES = {
@@ -370,6 +372,7 @@ export default function GamePicker({ player, card, recent, onPlayer, onForget, o
       <section className="order-1 mt-8 border-t border-line pt-5">
         <h2 className="pb-2 text-sm font-bold text-muted">Analysis depth</h2>
         <Segments label="Analysis depth" options={DEPTHS} value={depth} onChange={onDepth} />
+        <p className="pt-2 text-sm text-muted">{DEPTHS.find((d) => d.value === depth)?.note}</p>
       </section>
       <Author />
       <footer className="order-1 mt-8 text-xs leading-relaxed text-muted">

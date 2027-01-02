@@ -20,6 +20,8 @@ export type Analysis = {
   error: string | null;
   /** 0–1 */
   progress: number;
+  /** A rough guess, or null while it is too early for one. */
+  secondsLeft: number | null;
   retry: () => void;
 };
 
@@ -28,6 +30,7 @@ export function useAnalysis(game: Game, depth: number): Analysis {
   const [lines, setLines] = useState<EngineLine[][]>([]);
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -35,12 +38,20 @@ export function useAnalysis(game: Game, depth: number): Analysis {
     const { signal } = controller;
     const results: EngineLine[][] = game.positions.map(() => []);
     const fens = game.positions.map((fen, i) => (game.overs[i] ? null : fen));
+    const total = fens.filter(Boolean).length;
+    // Timed from the first result, so that loading the engine doesn't count, and
+    // not told at once: openings are quick, which would promise too much.
+    let done = 0;
+    let first = 0;
     Promise.all([
       loadBook(),
       analysePositions(fens, depth, signal, (i, found) => {
         if (signal.aborted) return;
         results[i] = found;
         setLines([...results]);
+        const now = performance.now();
+        if (++done === 1) first = now;
+        else if (done >= total / 4 && now - first > 2000) setSecondsLeft((((now - first) / (done - 1)) * (total - done)) / 1000);
       }),
     ])
       .then(([book]) => {
@@ -54,11 +65,12 @@ export function useAnalysis(game: Game, depth: number): Analysis {
 
   const retry = useCallback(() => {
     setLines([]);
+    setSecondsLeft(null);
     setError(null);
     setAttempt((a) => a + 1);
   }, []);
 
   const total = game.overs.filter((over) => !over).length;
   const done = lines.filter((l) => l.length > 0).length;
-  return { lines, review, error, progress: done / total, retry };
+  return { lines, review, error, progress: done / total, secondsLeft, retry };
 }

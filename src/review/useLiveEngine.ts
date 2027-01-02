@@ -15,10 +15,11 @@ export function useLiveEngine(
   wanted: string[],
   depth: number,
   found: Found,
-  setFound: Dispatch<SetStateAction<Found>>
+  setFound: Dispatch<SetStateAction<Found>>,
+  memory?: number
 ) {
   /** What the engine thinks so far of the position it is working on. */
-  const [partial, setPartial] = useState<{ fen: string; lines: EngineLine[] } | null>(null);
+  const [partial, setPartial] = useState<{ fen: string; lines: EngineLine[]; depth: number } | null>(null);
   const [failed, setFailed] = useState(false);
   const engine = useRef<{ worker: ReturnType<typeof startWorker>; last: Promise<void> } | null>(null);
   const next = failed ? undefined : wanted.find((fen) => !found[fen]);
@@ -36,7 +37,7 @@ export function useLiveEngine(
     let current = true;
     let searching = false;
     if (!engine.current) {
-      const worker = startWorker();
+      const worker = startWorker(memory);
       engine.current = { worker, last: worker.ready };
     }
     const { worker, last } = engine.current;
@@ -44,8 +45,10 @@ export function useLiveEngine(
     engine.current.last = last.then(async () => {
       if (!current) return;
       searching = true;
-      const lines = await worker.analyse(next, depth, (sofar) => {
-        if (current) setPartial({ fen: next, lines: sofar });
+      const lines = await worker.analyse(next, depth, (sofar, reached) => {
+        if (!current) return;
+        // A search that was stopped and started again first has to catch up with itself.
+        setPartial((p) => (p?.fen === next && p.depth > reached ? p : { fen: next, lines: sofar, depth: reached }));
       });
       searching = false;
       if (current) setFound((all) => ({ ...all, [next]: lines }));
@@ -57,7 +60,7 @@ export function useLiveEngine(
       current = false;
       if (searching) worker.interrupt();
     };
-  }, [next, depth, setFound]);
+  }, [next, depth, setFound, memory]);
 
   return { partial, failed };
 }

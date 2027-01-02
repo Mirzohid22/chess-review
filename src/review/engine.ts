@@ -8,6 +8,9 @@ const STARTUP_TIMEOUT_MS = 60_000;
 /** How many continuations to find for each position. The third costs about a fifth more time. */
 export const LINE_COUNT = 3;
 
+/** Where a live search of a single position ends: about a minute on a laptop. */
+export const LIVE_DEPTH = 30;
+
 /** Always from White's point of view. `over` is a finished game. */
 export type Score =
   | { kind: "cp"; value: number }
@@ -41,14 +44,15 @@ const FIRST_SHOWN_DEPTH = 8;
 
 type EngineWorker = {
   ready: Promise<void>;
-  /** One at a time. `onUpdate` gets the results so far as the search deepens. */
-  analyse: (fen: string, depth: number, onUpdate?: (lines: EngineLine[]) => void) => Promise<EngineLine[]>;
+  /** One at a time. `onUpdate` gets the results so far, and the depth all of them have reached. */
+  analyse: (fen: string, depth: number, onUpdate?: (lines: EngineLine[], depth: number) => void) => Promise<EngineLine[]>;
   /** Ends the current search early; it still resolves with what it has. */
   interrupt: () => void;
   stop: () => void;
 };
 
-export function startWorker(): EngineWorker {
+/** `memory` is in MB. More only pays off in long searches. */
+export function startWorker(memory = 16): EngineWorker {
   const worker = new Worker(ENGINE_URL);
   let onText: (text: string) => void = () => {};
   let fail: (error: Error) => void = () => {};
@@ -73,6 +77,7 @@ export function startWorker(): EngineWorker {
       }
     };
     worker.postMessage("uci");
+    worker.postMessage(`setoption name Hash value ${memory}`);
     worker.postMessage(`setoption name MultiPV value ${LINE_COUNT}`);
     worker.postMessage("isready");
   });
@@ -81,12 +86,15 @@ export function startWorker(): EngineWorker {
     new Promise<EngineLine[]>((resolve, reject) => {
       const turn = fen.split(" ")[1] as Color;
       const lines: EngineLine[] = [];
+      const depths: number[] = [];
       fail = reject;
       onText = (text) => {
         const info = parseInfo(text, turn);
         if (info) {
           lines[info.rank - 1] = info.line;
-          if (onUpdate && Number(text.match(/ depth (\d+)/)?.[1]) >= FIRST_SHOWN_DEPTH) onUpdate(lines.filter(Boolean));
+          depths[info.rank - 1] = Number(text.match(/ depth (\d+)/)?.[1]);
+          const reached = Math.min(...depths.filter(Boolean));
+          if (onUpdate && reached >= FIRST_SHOWN_DEPTH) onUpdate(lines.filter(Boolean), reached);
         } else if (text.startsWith("bestmove")) resolve(lines.filter(Boolean));
       };
       // Forget earlier positions. Which worker saw what depends on timing, and
@@ -112,7 +120,7 @@ export async function analysePositions(
   const queue = fens.map((_, i) => i).filter((i) => fens[i] !== null);
   const cores = navigator.hardwareConcurrency || 2;
   const size = Math.max(1, Math.min(4, Math.floor(cores / 2), queue.length));
-  const workers = Array.from({ length: size }, startWorker);
+  const workers = Array.from({ length: size }, () => startWorker());
   const stopAll = () => workers.forEach((w) => w.stop());
   signal.addEventListener("abort", stopAll);
 

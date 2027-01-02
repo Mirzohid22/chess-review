@@ -12,11 +12,19 @@ import type { Analysis } from "./useAnalysis";
 /** Milliseconds between knocks: a fast engine would otherwise rattle. */
 const KNOCK_GAP = 160;
 
+/** Coarse on purpose: some positions take far longer than others. */
+function timeLeft(seconds: number): string {
+  if (seconds < 10) return "A few seconds left";
+  if (seconds < 55) return `About ${Math.ceil(seconds / 10) * 10} seconds left`;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return `About ${minutes} ${minutes === 1 ? "minute" : "minutes"} left`;
+}
+
 type Props = { game: Game; side: Color; analysis: Analysis; onExit: () => void };
 
 /** Plays through the game on the board as the engine works its way along. */
 export default function Analysing({ game, side, analysis, onExit }: Props) {
-  const { progress, error, retry } = analysis;
+  const { progress, secondsLeft, error, retry } = analysis;
   const percent = Math.round(progress * 100);
   const ply = Math.min(game.moves.length, Math.floor(progress * game.moves.length));
   const [muted, setMuted] = useState(readMuted);
@@ -73,6 +81,9 @@ export default function Analysing({ game, side, analysis, onExit }: Props) {
               >
                 <div className="h-full rounded-full bg-accent-soft transition-[width]" style={{ width: `${percent}%` }} />
               </div>
+              <p className="mt-2 min-h-[1.25rem] text-center text-sm font-semibold text-muted">
+                {secondsLeft !== null && percent < 100 && timeLeft(secondsLeft)}
+              </p>
             </>
           )}
         </div>

@@ -8,7 +8,7 @@ import {
 } from "./analysis";
 import Board from "./Board";
 import BoardFrame from "./BoardFrame";
-import type { EngineLine, Score } from "./engine";
+import { LIVE_DEPTH, type EngineLine, type Score } from "./engine";
 import EvalBar from "./EvalBar";
 import EvalGraph from "./EvalGraph";
 import { BackIcon, BestIcon, FlipIcon, LeftIcon, LinesIcon, RetryIcon, RightIcon } from "./icons";
@@ -24,6 +24,8 @@ import { useLiveEngine, type Found } from "./useLiveEngine";
 const ERRORS: MoveClass[] = ["inaccuracy", "mistake", "miss", "blunder"];
 /** A retry counts if it is within this many win-chance points of the best move. */
 const RETRY_TOLERANCE = 2;
+/** MB for the live search, which runs long enough to fill it. */
+const LIVE_MEMORY = 64;
 
 type View = {
   ply: number;
@@ -66,6 +68,9 @@ export default function Walkthrough({
   const [muted, setMuted] = useState(readMuted);
   /** Phones have room for the comment or the best lines, not both. */
   const [linesOpen, setLinesOpen] = useState(false);
+  /** Keeps searching whatever is on the board, past the depth of the review. */
+  const [live, setLive] = useState(false);
+  const [deepest, setDeepest] = useState<Found>({});
   const strip = useRef<HTMLDivElement>(null);
   const heard = useRef<View | null>(null);
   const { ply, mode, tried, node } = view;
@@ -237,7 +242,19 @@ export default function Walkthrough({
       ? `${graded.comment}${bestMove && graded.classification !== "book" ? ` ${bestMove.san} was ${ERRORS.includes(graded.classification) ? "better" : "a touch better"}.` : ""}`
       : "Tap Next to step through the game, or move a piece to try your own idea.";
   }
-  const shownScore = ownMove ? ownScore() : mode === "game" ? score : review.scores[ply - 1];
+
+  // ── Going deeper ──
+  const isOver = Boolean(ownMove ? overs.get(ownMove.after) : answer ? answerOver : game.overs[ply]);
+  const hidden = mode === "retry" && !tried?.correct;
+  const liveOn = live && !isOver && !hidden;
+  const search = useLiveEngine(liveOn ? [board.fen] : [], LIVE_DEPTH, deepest, setDeepest, LIVE_MEMORY);
+  const finished = deepest[board.fen];
+  // Stays after the search is stopped, until another position is searched.
+  const sofar = search.partial?.fen === board.fen && search.partial.depth > depth ? search.partial : null;
+  /** Better than what the review found, once there is such a thing. */
+  const deeper = hidden || isOver ? null : finished ? { lines: finished, depth: LIVE_DEPTH } : sofar;
+  const shownScore =
+    deeper?.lines[0]?.score ?? (ownMove ? ownScore() : mode === "game" ? score : review.scores[ply - 1]);
 
   // ── Moving the pieces ──
   const turn = board.fen.split(" ")[1] as Color;
@@ -321,7 +338,7 @@ export default function Walkthrough({
       <div className="game-width game-columns flex flex-1 flex-col lg:grid lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)] lg:pb-4">
         {/* Comment */}
         <div className="px-3 pb-3 pt-1 short:pb-2 short:pt-0 lg:col-start-2 lg:px-0 lg:pt-[2.875rem]">
-          <EvalBar score={shownScore} flipped={flipped} horizontal className="mb-3 short:mb-2 lg:hidden" />
+          <EvalBar score={shownScore} flipped={flipped} horizontal className={`mb-3 short:mb-2 lg:hidden ${linesOpen ? "hidden" : ""}`} />
           <div aria-live="polite" className={`${linesOpen ? "hidden lg:block" : ""} min-h-[7rem] rounded-2xl bg-white px-4 py-3 short:min-h-[5.25rem] short:py-2 text-slate-800 lg:min-h-[6.5rem]`}>
             <div className="flex items-center gap-2">
               {badge && <MoveBadge kind={badge} className="h-7 w-7" />}
@@ -335,11 +352,14 @@ export default function Walkthrough({
           <TopLines
             key={board.fen}
             fen={board.fen}
-            lines={ownMove || answer ? linesAt(board.fen) : lines[ply]}
+            lines={deeper?.lines ?? (ownMove || answer ? linesAt(board.fen) : lines[ply])}
+            depth={deeper?.depth ?? (partial?.fen === board.fen && !found[board.fen] ? partial.depth : depth)}
+            live={{ on: liveOn, done: Boolean(finished), failed: liveOn && search.failed }}
+            onLive={setLive}
             note={
-              mode === "retry" && !tried?.correct
+              hidden
                 ? "Hidden while you look for a better move."
-                : (ownMove ? overs.get(ownMove.after) : answer ? answerOver : game.overs[ply])
+                : isOver
                   ? "The game is over."
                   : failed && (ownMove || answer) && !linesAt(board.fen)
                     ? "The engine stopped. Reload the page to try again."
